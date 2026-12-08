@@ -178,6 +178,13 @@ footer{text-align:center;padding:22px;color:#65745a;font-size:13px}
   });
 })();
 </script>
+<script
+  src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
+  data-site="https://mechanicsfornewage.com"
+  data-color="#526b35"
+  data-position="right"
+  async>
+</script>
 </body>
 </html>`;
   return new Response(html, {
