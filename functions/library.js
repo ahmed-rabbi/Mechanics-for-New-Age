@@ -541,7 +541,14 @@ footer {
 
 })();
 </script>
-
+<!-- M4NA AI Research Assistant -->
+<script
+  src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
+  data-site="https://mechanicsfornewage.com"
+  data-color="#526b35"
+  data-position="right"
+  async>
+</script>
 </body>
 </html>`;
 
