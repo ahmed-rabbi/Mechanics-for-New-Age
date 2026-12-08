@@ -23,15 +23,8 @@ header {
   padding: 24px 15px;
 }
 
-header h1 {
-  margin: 0 0 9px;
-  font-size: 25px;
-}
-
-header p {
-  margin: 0;
-  color: #e1e9d6;
-}
+header h1 { margin: 0 0 9px; font-size: 25px; }
+header p { margin: 0; color: #e1e9d6; }
 
 .container {
   max-width: 1100px;
@@ -50,10 +43,7 @@ header p {
   margin: 0 0 8px;
 }
 
-.book-title p {
-  color: #65745a;
-  margin: 0;
-}
+.book-title p { color: #65745a; margin: 0; }
 
 .reader {
   background: white;
@@ -95,36 +85,43 @@ header p {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 22px;
   padding: 15px;
 }
 
 #bookViewport.horizontal {
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
   scroll-snap-type: x mandatory;
 }
 
 #bookViewport.horizontal #bookPages {
   flex-direction: row;
-  align-items: center;
-  height: 100%;
+  align-items: flex-start;
   width: max-content;
+  min-height: 100%;
 }
 
 .book-page {
   width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
   min-height: 180px;
-  scroll-snap-align: center;
+  scroll-snap-align: start;
 }
 
 #bookViewport.horizontal .book-page {
-  width: min(85vw, 1000px);
-  height: 100%;
-  flex: 0 0 min(85vw, 1000px);
+  width: min(85vw, 850px);
+  flex: 0 0 min(85vw, 850px);
+}
+
+.page-image {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 180px;
 }
 
 .book-page img {
@@ -138,7 +135,44 @@ header p {
 }
 
 #bookViewport.horizontal .book-page img {
-  max-height: 72vh;
+  max-height: 65vh;
+}
+
+.page-text {
+  width: 100%;
+  max-width: 850px;
+  margin: 18px auto 10px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #dce4d3;
+  border-radius: 9px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.page-text h3 {
+  color: #344b2c;
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+
+.english-text,
+.translation-text {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: 15px;
+}
+
+.translation-text {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #dce4d3;
+}
+
+.translation-heading {
+  color: #526b35;
+  font-weight: bold;
+  margin-bottom: 8px;
 }
 
 .status {
@@ -166,14 +200,8 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  background: #3e5428;
-}
-
-button:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
+button:hover { background: #3e5428; }
+button:disabled { opacity: .45; cursor: not-allowed; }
 
 .page-input {
   width: 75px;
@@ -201,6 +229,31 @@ button:disabled {
   font-weight: bold;
 }
 
+#languageDock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  background: #344b2c;
+  color: white;
+  padding: 10px 12px;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px #0004;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+#languageSelect {
+  max-width: 190px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #bdc8b3;
+  background: white;
+  color: #263421;
+}
+
 footer {
   text-align: center;
   padding: 25px 10px;
@@ -210,14 +263,12 @@ footer {
 
 @media(max-width:600px) {
   header h1 { font-size: 21px; }
-
   .book-title h2 { font-size: 19px; }
-
   .reader { padding: 9px; }
-
   #bookViewport { height: 72vh; }
-
   button { padding: 11px 14px; }
+  .page-text { padding: 14px; }
+  #languageDock { right: 10px; bottom: 10px; }
 }
 </style>
 </head>
@@ -270,6 +321,22 @@ footer {
 </section>
 </main>
 
+<div id="languageDock">
+  <label for="languageSelect">Reading language</label>
+  <select id="languageSelect">
+    <option value="en">English</option>
+    <option value="bn">বাংলা (Bengali)</option>
+    <option value="ar">العربية (Arabic)</option>
+    <option value="hi">हिन्दी (Hindi)</option>
+    <option value="id">Indonesian</option>
+    <option value="pt">Português</option>
+    <option value="ru">Русский</option>
+    <option value="es">Español</option>
+    <option value="fr">Français</option>
+    <option value="de">Deutsch</option>
+  </select>
+</div>
+
 <footer>
   MECHANICS FOR NEW AGE (M4NA)<br>
   www.mechanicsfornewage.com
@@ -289,14 +356,20 @@ footer {
 
   const verticalButton = document.getElementById("verticalButton");
   const horizontalButton = document.getElementById("horizontalButton");
+  const languageSelect = document.getElementById("languageSelect");
 
   let currentPage = 1;
   let horizontal = false;
   let authenticated = false;
   let stopped = false;
+  let selectedLanguage = "en";
+
   const pageElements = [];
   const pageURLs = new Map();
   const loadingPages = new Set();
+  const loadingTexts = new Set();
+  const pageTexts = new Map();
+  const translations = new Map();
 
   function updateControls() {
     pageNumber.value = currentPage;
@@ -306,6 +379,7 @@ footer {
   }
 
   function showMessage(message, signIn = false) {
+    stopped = true;
     pagesContainer.innerHTML = "";
 
     const box = document.createElement("div");
@@ -323,12 +397,189 @@ footer {
     pagesContainer.appendChild(box);
   }
 
+  function createPages() {
+    pagesContainer.innerHTML = "";
+
+    for (let number = 1; number <= totalPages; number++) {
+      const slot = document.createElement("div");
+      slot.className = "book-page";
+      slot.dataset.page = number;
+
+      const imageArea = document.createElement("div");
+      imageArea.className = "page-image";
+      imageArea.textContent = "Loading page " + number + "...";
+
+      const textArea = document.createElement("div");
+      textArea.className = "page-text";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "Page " + number + " — English text";
+
+      const english = document.createElement("div");
+      english.className = "english-text";
+      english.textContent = "Loading English text...";
+
+      const translation = document.createElement("div");
+      translation.className = "translation-text";
+      translation.hidden = true;
+
+      textArea.appendChild(heading);
+      textArea.appendChild(english);
+      textArea.appendChild(translation);
+
+      slot.appendChild(imageArea);
+      slot.appendChild(textArea);
+
+      pagesContainer.appendChild(slot);
+      pageElements.push(slot);
+    }
+  }
+
+  function showTranslation(number) {
+    const slot = pageElements[number - 1];
+    if (!slot) return;
+
+    const translationBox = slot.querySelector(".translation-text");
+
+    if (selectedLanguage === "en") {
+      translationBox.hidden = true;
+      translationBox.textContent = "";
+      return;
+    }
+
+    translationBox.hidden = false;
+
+    const key = number + ":" + selectedLanguage;
+
+    if (translations.has(key)) {
+      const heading = document.createElement("div");
+      heading.className = "translation-heading";
+      heading.textContent = "Translated text";
+      translationBox.replaceChildren(heading);
+      translationBox.appendChild(
+        document.createTextNode(translations.get(key))
+      );
+      return;
+    }
+
+    translationBox.textContent = "Preparing translation...";
+
+    translatePage(number, selectedLanguage);
+  }
+
+  async function translatePage(number, language) {
+    const key = number + ":" + language;
+
+    if (translations.has(key)) {
+      showTranslation(number);
+      return;
+    }
+
+    const original = pageTexts.get(number);
+    if (!original) return;
+
+    try {
+      const chunks = original.match(/[\\s\\S]{1,3000}/g) || [];
+      const translatedChunks = [];
+
+      for (const chunk of chunks) {
+        const url =
+          "https://translate.googleapis.com/translate_a/single" +
+          "?client=gtx&sl=en&tl=" + encodeURIComponent(language) +
+          "&dt=t&q=" + encodeURIComponent(chunk);
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error("Translation service unavailable.");
+        }
+
+        const data = await response.json();
+
+        const translated = Array.isArray(data[0])
+          ? data[0].map(item => item[0] || "").join("")
+          : "";
+
+        translatedChunks.push(translated);
+      }
+
+      const result = translatedChunks.join("");
+      translations.set(key, result);
+
+      if (selectedLanguage === language) {
+        showTranslation(number);
+      }
+
+    } catch (error) {
+      const slot = pageElements[number - 1];
+
+      if (selectedLanguage === language && slot) {
+        const box = slot.querySelector(".translation-text");
+        box.hidden = false;
+        box.textContent =
+          "Translation is temporarily unavailable. Please try again.";
+      }
+    }
+  }
+
+  async function loadText(number) {
+    if (
+      !authenticated ||
+      stopped ||
+      loadingTexts.has(number) ||
+      pageTexts.has(number)
+    ) return;
+
+    loadingTexts.add(number);
+
+    const slot = pageElements[number - 1];
+    const english = slot.querySelector(".english-text");
+
+    try {
+      const response = await fetch(
+        "/api/library/text/" + number,
+        {
+          credentials: "same-origin",
+          cache: "no-store"
+        }
+      );
+
+      if (response.status === 401) {
+        showMessage(
+          "Your M4NA membership session has expired. Please sign in again.",
+          true
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        english.textContent = "English text is temporarily unavailable.";
+        return;
+      }
+
+      const data = await response.json();
+      const text = data.text_en || "";
+
+      pageTexts.set(number, text);
+
+      english.textContent = text ||
+        "No extracted English text is available for this page.";
+
+      showTranslation(number);
+
+    } catch (error) {
+      english.textContent =
+        "Unable to retrieve English text. Please try again.";
+    } finally {
+      loadingTexts.delete(number);
+    }
+  }
+
   async function loadImage(number) {
     if (!authenticated || stopped || loadingPages.has(number)) return;
 
     const slot = pageElements[number - 1];
-
-    if (slot.querySelector("img")) return;
+    if (!slot || slot.querySelector("img")) return;
 
     loadingPages.add(number);
 
@@ -336,24 +587,22 @@ footer {
       const response = await fetch(
         "/api/library/page/" + number,
         {
-          method: "GET",
           credentials: "same-origin",
           cache: "no-store"
         }
       );
 
       if (response.status === 401) {
-        stopped = true;
         showMessage(
           "Access to this book requires an active M4NA member account.",
           true
         );
-        pageInfo.textContent = "Please sign in to continue.";
         return;
       }
 
       if (!response.ok) {
-        slot.textContent = "Unable to load page " + number + ".";
+        slot.querySelector(".page-image").textContent =
+          "Unable to load page " + number + ".";
         return;
       }
 
@@ -371,27 +620,14 @@ footer {
         event.preventDefault();
       });
 
-      slot.innerHTML = "";
-      slot.appendChild(image);
+      const imageArea = slot.querySelector(".page-image");
+      imageArea.replaceChildren(image);
 
     } catch (error) {
-      slot.textContent = "Connection error. Please try again.";
+      slot.querySelector(".page-image").textContent =
+        "Connection error. Please try again.";
     } finally {
       loadingPages.delete(number);
-    }
-  }
-
-  function createPages() {
-    pagesContainer.innerHTML = "";
-
-    for (let number = 1; number <= totalPages; number++) {
-      const slot = document.createElement("div");
-      slot.className = "book-page";
-      slot.dataset.page = number;
-      slot.textContent = "Loading page " + number + "...";
-
-      pagesContainer.appendChild(slot);
-      pageElements.push(slot);
     }
   }
 
@@ -400,7 +636,9 @@ footer {
       if (!entry.isIntersecting || stopped) return;
 
       const number = Number(entry.target.dataset.page);
+
       loadImage(number);
+      loadText(number);
     });
   }, {
     root: viewport,
@@ -423,7 +661,9 @@ footer {
         image.remove();
         URL.revokeObjectURL(url);
         pageURLs.delete(number);
-        entry.target.textContent = "Page " + number;
+
+        entry.target.querySelector(".page-image").textContent =
+          "Page " + number;
       }
     });
   }, {
@@ -432,10 +672,25 @@ footer {
     threshold: 0
   });
 
+  const activeObserver = new IntersectionObserver(entries => {
+    const visible = entries
+      .filter(entry => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+
+    if (visible.length) {
+      currentPage = Number(visible[0].target.dataset.page);
+      updateControls();
+    }
+  }, {
+    root: viewport,
+    threshold: [0.4, 0.6, 0.8]
+  });
+
   function observePages() {
     pageElements.forEach(slot => {
       loadObserver.observe(slot);
       unloadObserver.observe(slot);
+      activeObserver.observe(slot);
     });
   }
 
@@ -452,11 +707,12 @@ footer {
 
     slot.scrollIntoView({
       behavior: "smooth",
-      block: horizontal ? "nearest" : "start",
-      inline: horizontal ? "center" : "nearest"
+      block: horizontal ? "start" : "start",
+      inline: horizontal ? "start" : "nearest"
     });
 
     loadImage(number);
+    loadText(number);
   }
 
   function setLayout(useHorizontal) {
@@ -468,6 +724,14 @@ footer {
 
     goToPage(currentPage);
   }
+
+  languageSelect.addEventListener("change", () => {
+    selectedLanguage = languageSelect.value;
+
+    pageTexts.forEach((text, number) => {
+      showTranslation(number);
+    });
+  });
 
   verticalButton.addEventListener("click", () => setLayout(false));
   horizontalButton.addEventListener("click", () => setLayout(true));
@@ -490,24 +754,6 @@ footer {
     }
   });
 
-  const activeObserver = new IntersectionObserver(entries => {
-    const visible = entries
-      .filter(entry => entry.isIntersecting)
-      .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-
-    if (visible.length) {
-      currentPage = Number(visible[0].target.dataset.page);
-      updateControls();
-    }
-  }, {
-    root: viewport,
-    threshold: [0.4, 0.6, 0.8]
-  });
-
-  function observeActivePages() {
-    pageElements.forEach(slot => activeObserver.observe(slot));
-  }
-
   document.addEventListener("keydown", event => {
     if (event.target === pageNumber) return;
 
@@ -524,23 +770,70 @@ footer {
     event.preventDefault();
   });
 
-  createPages();
+  async function verifyAndStart() {
+    createPages();
 
-  // Verify access before displaying the book.
-  loadImage(1).then(() => {
-    if (stopped) return;
+    try {
+      const response = await fetch(
+        "/api/library/page/1",
+        {
+          credentials: "same-origin",
+          cache: "no-store"
+        }
+      );
 
-    authenticated = true;
+      if (response.status === 401) {
+        showMessage(
+          "Access to this book requires an active M4NA member account.",
+          true
+        );
+        pageInfo.textContent = "Please sign in to continue.";
+        return;
+      }
 
-    observePages();
-    observeActivePages();
-    updateControls();
+      if (!response.ok) {
+        showMessage(
+          "Unable to verify your M4NA membership. Please try again."
+        );
+        return;
+      }
 
-    goToPage(1);
-  });
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+
+      authenticated = true;
+
+      const firstSlot = pageElements[0];
+      const image = document.createElement("img");
+
+      image.alt = "M4NA book page 1";
+      image.draggable = false;
+      image.src = url;
+
+      image.addEventListener("contextmenu", event => {
+        event.preventDefault();
+      });
+
+      firstSlot.querySelector(".page-image").replaceChildren(image);
+      pageURLs.set(1, url);
+
+      observePages();
+      updateControls();
+      loadText(1);
+
+      goToPage(1);
+
+    } catch (error) {
+      showMessage("Connection error. Please refresh and try again.");
+      pageInfo.textContent = "Unable to connect to the library.";
+    }
+  }
+
+  verifyAndStart();
 
 })();
 </script>
+
 <!-- M4NA AI Research Assistant -->
 <script
   src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
@@ -549,6 +842,7 @@ footer {
   data-position="right"
   async>
 </script>
+
 </body>
 </html>`;
 
