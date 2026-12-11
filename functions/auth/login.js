@@ -3,6 +3,10 @@ export async function onRequest(context) {
 
   const wordpressUrl = "https://mechanicsfornewage.com";
   const clientId = env.MINIORANGE_CLIENT_ID;
+  console.log("M4NA OAuth configuration check:", {
+  hasClientId: Boolean(env.MINIORANGE_CLIENT_ID),
+  hasClientSecret: Boolean(env.MINIORANGE_CLIENT_SECRET)
+});
   const redirectUri = "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
   if (!clientId) {
     return new Response(
