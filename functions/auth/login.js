@@ -10,6 +10,13 @@ export async function onRequest(context) {
 }, {
   headers: { "Cache-Control": "no-store" }
 });
+  return Response.json({
+  diagnostic: true,
+  hasClientId: Boolean(env.MINIORANGE_CLIENT_ID),
+  hasClientSecret: Boolean(env.MINIORANGE_CLIENT_SECRET)
+}, {
+  headers: { "Cache-Control": "no-store" }
+});
   console.log("M4NA OAuth configuration check:", {
   hasClientId: Boolean(env.MINIORANGE_CLIENT_ID),
   hasClientSecret: Boolean(env.MINIORANGE_CLIENT_SECRET)
