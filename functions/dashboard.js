@@ -36,7 +36,7 @@ export async function onRequest({ request, env }) {
   if (
     !env.M4NA_SESSIONS ||
     !env.SUPABASE_URL ||
-    !env.SUPABASE_SERVICE_ROLE_KEY
+    !env.SUPABASE_SECRET_KEY
   ) {
     return new Response("M4NA authentication service is unavailable.", {
       status: 503
@@ -72,12 +72,11 @@ export async function onRequest({ request, env }) {
 
 const profileResponse = await fetch(
   profileUrl,
-  {
-    headers: {
-      "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-      "Authorization":
-        "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
-    }
+ {
+  headers: {
+    "apikey": env.SUPABASE_SECRET_KEY
+  }
+}
   }
 );
 
