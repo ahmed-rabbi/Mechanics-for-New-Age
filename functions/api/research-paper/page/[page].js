@@ -1,4 +1,10 @@
 async function verifyMember(request, env) {
+  console.log("M4NA research config check", {
+  hasKV: Boolean(env.M4NA_SESSIONS),
+  hasSupabaseUrl: Boolean(env.SUPABASE_URL),
+  hasNewSecret: Boolean(env.SUPABASE_SECRET_KEY),
+  hasLegacySecret: Boolean(env.SUPABASE_SERVICE_ROLE_KEY)
+});
   const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
