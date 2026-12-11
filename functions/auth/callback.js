@@ -208,7 +208,7 @@ if (missingSettings.length > 0) {
 
     if (
       !member.user_id ||
-      member.wordpress_user_id !== wordpressUserId
+      Number(member.wordpress_user_id) !== wordpressUserId
     ) {
       return errorResponse(
         "Your central M4NA identity is incomplete.",
