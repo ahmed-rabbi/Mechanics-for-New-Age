@@ -11,7 +11,7 @@ export async function onRequest(context) {
   if (
     !env.SUPABASE_URL ||
     !env.SUPABASE_PUBLISHABLE_KEY ||
-    !env.SUPABASE_SERVICE_ROLE_KEY ||
+    !env.SUPABASE_SECRET_KEY ||
     !env.M4NA_SESSIONS
   ) {
     return Response.json(
@@ -37,7 +37,7 @@ export async function onRequest(context) {
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // Validate the access token with Supabase.
+    // Validate the access token with Supabase Auth.
     const authResponse = await fetch(
       `${supabaseUrl}/auth/v1/user`,
       {
@@ -75,8 +75,7 @@ export async function onRequest(context) {
 
     const profileResponse = await fetch(profileUrl, {
       headers: {
-        "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-        "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+        "apikey": env.SUPABASE_SECRET_KEY
       }
     });
 
@@ -122,7 +121,9 @@ export async function onRequest(context) {
 
     if (!displayName) {
       return Response.json(
-        { error: "Your M4NA display name is missing. Please contact the administrator." },
+        {
+          error: "Your M4NA display name is missing. Please contact the administrator."
+        },
         { status: 403 }
       );
     }
