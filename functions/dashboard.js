@@ -75,9 +75,7 @@ const profileResponse = await fetch(
  {
   headers: {
     "apikey": env.SUPABASE_SECRET_KEY
-  }
-}
-  }
+    }
 );
 
     if (!profileResponse.ok) {
