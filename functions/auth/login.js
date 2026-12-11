@@ -4,11 +4,12 @@ export async function onRequest(context) {
 
   const wordpressUrl = "https://mechanicsfornewage.com";
   const clientId = env.MINIORANGE_CLIENT_ID;
+  const clientSecret = env.MINIORANGE_CLIENT_SECRET;
 
   const redirectUri =
     "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
 
-  if (!clientId || !env.MINIORANGE_CLIENT_SECRET) {
+  if (!clientId || !clientSecret) {
     return new Response(
       "Login configuration is incomplete. Please contact the administrator.",
       { status: 503 }
@@ -20,7 +21,9 @@ export async function onRequest(context) {
   crypto.getRandomValues(randomBytes);
 
   const state = Array.from(randomBytes)
-    .map(byte => byte.toString(16).padStart(2, "0"))
+    .map(function (byte) {
+      return byte.toString(16).padStart(2, "0");
+    })
     .join("");
 
   // Build the WordPress authorization URL.
@@ -38,12 +41,15 @@ export async function onRequest(context) {
   }).toString();
 
   // Save state securely for callback verification.
+  const cookieValue =
+    "m4na_oauth_state=" + state +
+    "; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600";
+
   return new Response(null, {
     status: 302,
     headers: {
       "Location": authorizationUrl.toString(),
-      "Set-Cookie":
-        `m4na_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600`,
+      "Set-Cookie": cookieValue,
       "Cache-Control": "no-store"
     }
   });
