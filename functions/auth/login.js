@@ -3,8 +3,7 @@ export async function onRequest(context) {
 
   const wordpressUrl = "https://mechanicsfornewage.com";
   const clientId = env.MINIORANGE_CLIENT_ID;
-  const redirectUri = "https://m4na-research.pages.dev/auth/callback";
-
+  const redirectUri = "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
   if (!clientId) {
     return new Response(
       "Login is not configured yet. Please contact the administrator.",
