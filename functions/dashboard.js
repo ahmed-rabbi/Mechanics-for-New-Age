@@ -72,12 +72,12 @@ export async function onRequest({ request, env }) {
 
 const profileResponse = await fetch(
   profileUrl,
- {
-  headers: {
-    "apikey": env.SUPABASE_SECRET_KEY
+  {
+    headers: {
+      "apikey": env.SUPABASE_SECRET_KEY
     }
+  }
 );
-
     if (!profileResponse.ok) {
       console.error(
         "M4NA dashboard profile check failed:",
