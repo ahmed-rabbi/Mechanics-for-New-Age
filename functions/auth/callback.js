@@ -2,8 +2,9 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
-  const redirectUri = "https://m4na-research.pages.dev/auth/callback";
-
+  const redirectUri = "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
+const supabaseSecret =
+  env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
@@ -23,7 +24,7 @@ if (!env.MINIORANGE_CLIENT_ID) missingSettings.push("MINIORANGE_CLIENT_ID");
 if (!env.MINIORANGE_CLIENT_SECRET) missingSettings.push("MINIORANGE_CLIENT_SECRET");
 if (!env.M4NA_SESSIONS) missingSettings.push("M4NA_SESSIONS");
 if (!env.SUPABASE_URL) missingSettings.push("SUPABASE_URL");
-if (!env.SUPABASE_SERVICE_ROLE_KEY) missingSettings.push("SUPABASE_SERVICE_ROLE_KEY");
+if (!supabaseSecret) missingSettings.push("SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY");
 
 if (missingSettings.length > 0) {
   console.error("M4NA missing configuration:", missingSettings);
@@ -169,9 +170,9 @@ if (missingSettings.length > 0) {
       profileUrl,
       {
         headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
+         "apikey": supabaseSecret,
           "Authorization":
-            "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+           "Bearer " + supabaseSecret,
           "Accept": "application/json"
         }
       }
