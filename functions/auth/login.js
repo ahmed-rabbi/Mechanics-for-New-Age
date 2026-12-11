@@ -1,4 +1,3 @@
-```javascript
 export async function onRequest(context) {
   const { env } = context;
 
@@ -54,4 +53,3 @@ export async function onRequest(context) {
     }
   });
 }
-```
