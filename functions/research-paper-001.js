@@ -1,4 +1,3 @@
-```javascript
 export async function onRequestGet() {
 const html = `<!doctype html>
 <html lang="en">
@@ -72,60 +71,46 @@ background:#26321b;
 outline:2px solid #b2cb70
 }
 
-/* Reading viewport */
-
 #paperViewport{
 width:100%;
-min-height:48vh;
+min-height:48vh
 }
-
-/* Vertical reading */
 
 #paperViewport.vertical{
 height:auto;
-overflow:visible;
+overflow:visible
 }
 
 #pageStage.vertical{
 display:block;
-width:100%;
+width:100%
 }
 
 #pageStage.vertical .page-card{
 width:100%;
-margin-bottom:15px;
+margin-bottom:15px
 }
-
-/* Horizontal two-page reading */
 
 #paperViewport.horizontal{
 height:72vh;
 min-height:400px;
-overflow-x:auto;
-overflow-y:hidden;
-scroll-behavior:smooth;
-overscroll-behavior-x:contain;
+overflow:hidden
 }
 
 #pageStage.horizontal{
-display:flex;
-flex-direction:row;
-align-items:stretch;
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
 gap:18px;
-width:max-content;
-min-width:100%;
+width:100%;
 height:100%;
-padding:5px;
+padding:5px
 }
 
 #pageStage.horizontal .page-card{
-flex:0 0 min(44vw,470px);
-width:min(44vw,470px);
+min-width:0;
 height:100%;
-overflow-y:auto;
+overflow-y:auto
 }
-
-/* Individual pages */
 
 .page-card{
 background:white;
@@ -133,7 +118,7 @@ border:1px solid #e2e9d5;
 border-radius:9px;
 padding:clamp(12px,2.5vw,25px);
 line-height:1.85;
-overflow-wrap:anywhere;
+overflow-wrap:anywhere
 }
 
 .page-card h1,.page-card h2{
@@ -181,8 +166,6 @@ padding-bottom:8px;
 margin-bottom:15px
 }
 
-/* Translation */
-
 .translation{
 display:none;
 margin-top:22px;
@@ -220,7 +203,11 @@ padding:35px 10px;
 color:#526b35
 }
 
-/* Language selector */
+.error{
+color:#a12b20;
+text-align:center;
+padding:25px
+}
 
 #languageDock{
 position:fixed;
@@ -255,9 +242,14 @@ height:68vh;
 min-height:350px
 }
 
+#pageStage.horizontal{
+gap:8px;
+grid-template-columns:repeat(2,minmax(0,1fr))
+}
+
 #pageStage.horizontal .page-card{
-flex:0 0 85vw;
-width:85vw;
+padding:9px;
+font-size:13px
 }
 
 #languageDock{
@@ -331,7 +323,8 @@ style="width:65px;padding:9px">
 </div>
 
 <script>
-(()=>{
+(function(){
+
 const viewport=document.getElementById('paperViewport');
 const stage=document.getElementById('pageStage');
 const no=document.getElementById('pageNo');
@@ -341,4 +334,380 @@ const prev=document.getElementById('prev');
 const next=document.getElementById('next');
 const lang=document.getElementById('languageSelect');
 const vertical=document.getElementById('vertical');
-const horizontal=document.getElementById
+const horizontal=document.getElementById('horizontal');
+
+let currentPage=1;
+let totalPages=0;
+let readingMode='vertical';
+let loading=false;
+let requestNumber=0;
+
+const pageCache={};
+const textCache={};
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,function(c){
+return {
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;'
+}[c];
+});
+}
+
+async function getPage(n){
+
+if(pageCache[n]) return pageCache[n];
+
+const response=await fetch(
+'/api/research-paper/page/'+n,
+{
+method:'GET',
+credentials:'same-origin',
+cache:'no-store'
+}
+);
+
+if(response.status===401){
+throw new Error('Your M4NA membership could not be verified. Please sign in again.');
+}
+
+if(response.status===503){
+throw new Error('The research service is temporarily unavailable. Please try again later.');
+}
+
+if(!response.ok){
+throw new Error('Unable to load research page '+n+'.');
+}
+
+const data=await response.json();
+
+if(!data.html){
+throw new Error('The research page content is missing.');
+}
+
+if(data.total_pages){
+totalPages=Number(data.total_pages);
+}
+
+pageCache[n]=data;
+return data;
+}
+
+async function getText(n){
+
+if(textCache[n]!==undefined) return textCache[n];
+
+const response=await fetch(
+'/api/research-paper/text/'+n,
+{
+method:'GET',
+credentials:'same-origin',
+cache:'no-store'
+}
+);
+
+if(!response.ok){
+throw new Error('Unable to retrieve translation text for page '+n+'.');
+}
+
+const data=await response.json();
+
+textCache[n]=data.text || '';
+return textCache[n];
+}
+
+function makePage(data,n){
+
+const card=document.createElement('article');
+card.className='page-card';
+
+const heading=document.createElement('div');
+heading.className='page-heading';
+heading.textContent='M4NA RESEARCH PAPER 001 — PAGE '+n;
+
+card.appendChild(heading);
+
+const content=document.createElement('div');
+content.className='paper-content';
+content.innerHTML=data.html;
+
+card.appendChild(content);
+
+const translation=document.createElement('div');
+translation.className='translation';
+translation.id='translation-'+n;
+
+card.appendChild(translation);
+
+return card;
+}
+
+async function translateCard(card,n,language){
+
+const box=card.querySelector('.translation');
+
+if(!box) return;
+
+if(language==='en'){
+box.classList.remove('visible');
+box.innerHTML='';
+return;
+}
+
+box.classList.add('visible');
+box.innerHTML='<h3>Translation</h3><div>Translating page...</div>';
+
+try{
+
+const text=await getText(n);
+
+if(!text){
+box.innerHTML='<h3>Translation</h3><div>Translation text is unavailable.</div>';
+return;
+}
+
+const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl='
++encodeURIComponent(language)
++'&dt=t&q='+encodeURIComponent(text);
+
+const response=await fetch(url);
+
+if(!response.ok){
+throw new Error('Translation service unavailable.');
+}
+
+const result=await response.json();
+
+let translated='';
+
+if(Array.isArray(result[0])){
+result[0].forEach(function(part){
+if(part && part[0]) translated+=part[0];
+});
+}
+
+if(!translated) throw new Error('No translated text was returned.');
+
+box.innerHTML='';
+
+const heading=document.createElement('h3');
+heading.textContent='Translation';
+
+const output=document.createElement('div');
+output.textContent=translated;
+
+box.appendChild(heading);
+box.appendChild(output);
+
+}catch(error){
+
+box.innerHTML='';
+const heading=document.createElement('h3');
+heading.textContent='Translation';
+
+const message=document.createElement('div');
+message.textContent=error.message || 'Translation could not be completed.';
+
+box.appendChild(heading);
+box.appendChild(message);
+
+}
+}
+
+async function showPages(){
+
+if(loading) return;
+
+loading=true;
+
+const thisRequest=++requestNumber;
+
+stage.innerHTML='<div class="loading">Loading research pages...</div>';
+
+info.textContent='Loading...';
+
+try{
+
+const pageNumbers=readingMode==='horizontal'
+?[currentPage,currentPage+1]
+:[currentPage];
+
+const validNumbers=pageNumbers.filter(function(n){
+return n<=totalPages || totalPages===0;
+});
+
+const pages=await Promise.all(
+validNumbers.map(function(n){
+return getPage(n);
+})
+);
+
+if(thisRequest!==requestNumber) return;
+
+if(!totalPages){
+throw new Error('The total number of pages could not be determined.');
+}
+
+stage.innerHTML='';
+
+for(let i=0;i<pages.length;i++){
+
+const pageNumber=validNumbers[i];
+const card=makePage(pages[i],pageNumber);
+
+stage.appendChild(card);
+
+if(lang.value!=='en'){
+translateCard(card,pageNumber,lang.value);
+}
+}
+
+if(pages.length===0){
+throw new Error('No research pages were returned.');
+}
+
+no.value=currentPage;
+no.max=totalPages;
+total.textContent='of '+totalPages;
+
+prev.disabled=currentPage<=1;
+next.disabled=currentPage>=totalPages;
+
+vertical.classList.toggle('active',readingMode==='vertical');
+horizontal.classList.toggle('active',readingMode==='horizontal');
+
+viewport.className=readingMode;
+stage.className=readingMode;
+
+info.textContent=readingMode==='horizontal'
+?'Pages '+currentPage+'–'+Math.min(currentPage+1,totalPages)+' of '+totalPages
+:'Page '+currentPage+' of '+totalPages;
+
+}catch(error){
+
+if(thisRequest===requestNumber){
+
+stage.innerHTML='';
+const message=document.createElement('div');
+message.className='error';
+message.textContent=error.message || 'Unable to load the research paper.';
+stage.appendChild(message);
+
+info.textContent='Reader could not load.';
+
+}
+
+}finally{
+
+if(thisRequest===requestNumber){
+loading=false;
+}
+
+}
+
+}
+
+function goToPage(n){
+
+if(!Number.isInteger(n) || n<1 || n>totalPages){
+info.textContent='Please enter a page number between 1 and '+totalPages+'.';
+return;
+}
+
+currentPage=n;
+showPages();
+
+}
+
+prev.addEventListener('click',function(){
+
+if(readingMode==='horizontal'){
+goToPage(Math.max(1,currentPage-2));
+}else{
+goToPage(currentPage-1);
+}
+
+});
+
+next.addEventListener('click',function(){
+
+if(readingMode==='horizontal'){
+goToPage(Math.min(totalPages,currentPage+2));
+}else{
+goToPage(currentPage+1);
+}
+
+});
+
+document.getElementById('go').addEventListener('click',function(){
+goToPage(Number(no.value));
+});
+
+no.addEventListener('keydown',function(event){
+if(event.key==='Enter'){
+goToPage(Number(no.value));
+}
+});
+
+vertical.addEventListener('click',function(){
+
+if(readingMode==='vertical') return;
+
+readingMode='vertical';
+showPages();
+
+});
+
+horizontal.addEventListener('click',function(){
+
+if(readingMode==='horizontal') return;
+
+readingMode='horizontal';
+showPages();
+
+});
+
+lang.addEventListener('change',function(){
+
+const cards=stage.querySelectorAll('.page-card');
+
+cards.forEach(function(card){
+
+const heading=card.querySelector('.page-heading');
+if(!heading) return;
+
+const match=heading.textContent.match(/PAGE (\\d+)/);
+if(!match) return;
+
+translateCard(card,Number(match[1]),lang.value);
+
+});
+
+});
+
+showPages();
+
+})();
+</script>
+
+<script
+src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
+data-site="https://mechanicsfornewage.com"
+data-color="#526b35"
+data-position="right"
+async>
+</script>
+
+</body>
+</html>`;
+
+return new Response(html,{
+headers:{
+'Content-Type':'text/html; charset=UTF-8',
+'Cache-Control':'no-store'
+}
+});
+}
