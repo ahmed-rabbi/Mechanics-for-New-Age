@@ -2,7 +2,7 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
- const redirectUri = "https://m4na-research.pages.dev/auth/callback";
+const redirectUri = "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
 const supabaseSecret =
   env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const clearStateCookie =
