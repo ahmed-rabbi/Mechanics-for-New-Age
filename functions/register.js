@@ -234,9 +234,9 @@ button:disabled {
   type="text"
   inputmode="numeric"
   autocomplete="one-time-code"
-  placeholder="Enter your six-digit code"
-  maxlength="6"
-  pattern="[0-9]{6}"
+  placeholder="Enter your eight-digit code"
+  maxlength="8"
+  pattern="[0-9]{8}"
   required
 >
 
