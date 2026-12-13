@@ -1,4 +1,4 @@
-
+```javascript
 export async function onRequestGet() {
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -73,6 +73,49 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(178, 203, 112, 0.2);
 }
 
+/* Password visibility control */
+.password-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.password-wrap input {
+  padding-right: 48px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 7px;
+  border: none;
+  background: transparent;
+  color: #526b32;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-password:hover {
+  background: #f0f4e9;
+  border-radius: 50%;
+}
+
+.toggle-password svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .forgot-link {
   display: block;
   text-align: right;
@@ -83,7 +126,7 @@ input:focus {
   font-weight: 600;
 }
 
-button {
+#loginButton {
   width: 100%;
   margin-top: 25px;
   padding: 14px;
@@ -96,9 +139,9 @@ button {
   cursor: pointer;
 }
 
-button:hover { background: #405526; }
+#loginButton:hover { background: #405526; }
 
-button:disabled {
+#loginButton:disabled {
   opacity: 0.6;
   cursor: wait;
 }
@@ -157,107 +200,5 @@ button:disabled {
     >
 
     <label for="password">Password</label>
-    <input
-      type="password"
-      id="password"
-      name="password"
-      autocomplete="current-password"
-      required
-    >
 
-    <a class="forgot-link" href="/forgot-password">
-      Forgot Password?
-    </a>
-
-    <button type="submit" id="loginButton">
-      Sign In
-    </button>
-
-    <div id="message" class="message"></div>
-
-  </form>
-
-  <div class="links">
-    <div>New to M4NA? <a href="/register-page">Create an account</a></div>
-    <div><a href="/">Return to M4NA</a></div>
-  </div>
-
-</div>
-
-<script>
-const form = document.getElementById("loginForm");
-const button = document.getElementById("loginButton");
-const message = document.getElementById("message");
-
-form.addEventListener("submit", async function(event) {
-  event.preventDefault();
-
-  message.className = "message";
-  message.textContent = "";
-
-  button.disabled = true;
-  button.textContent = "Signing in...";
-
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  try {
-    const loginResponse = await fetch("/auth/password-login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        email: email,
-        password: password
-      })
-    });
-
-    const loginData = await loginResponse.json();
-
-    if (!loginResponse.ok || !loginData.access_token) {
-      throw new Error(
-        loginData.error || "Unable to sign in. Please check your details."
-      );
-    }
-
-    const sessionResponse = await fetch("/auth/complete", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        access_token: loginData.access_token
-      })
-    });
-
-    const sessionData = await sessionResponse.json();
-
-    if (!sessionResponse.ok || !sessionData.success) {
-      throw new Error(
-        sessionData.error || "Your M4NA session could not be created."
-      );
-    }
-
-    window.location.href = "/dashboard";
-
-  } catch (error) {
-    message.textContent = error.message;
-    message.className = "message error";
-
-    button.disabled = false;
-    button.textContent = "Sign In";
-  }
-});
-</script>
-
-</body>
-</html>`;
-
-  return new Response(html, {
-    headers: {
-      "Content-Type": "text/html; charset=UTF-8",
-      "Cache-Control": "no-store"
-    }
-  });
-}
+    <
