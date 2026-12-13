@@ -76,6 +76,47 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(178,203,112,.18);
 }
 
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  padding-right: 45px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 5px;
+  background: transparent;
+  border: none;
+  color: #718052;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-password:hover {
+  background: transparent;
+  color: #526b35;
+}
+
+.toggle-password svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 button {
   width: 100%;
   padding: 13px;
@@ -187,24 +228,56 @@ button:disabled {
     >
 
     <label for="password">Password *</label>
-    <input
-      id="password"
-      type="password"
-      minlength="8"
-      placeholder="At least 8 characters"
-      autocomplete="new-password"
-      required
-    >
+
+    <div class="password-wrap">
+      <input
+        id="password"
+        type="password"
+        minlength="8"
+        placeholder="At least 8 characters"
+        autocomplete="new-password"
+        required
+      >
+
+      <button
+        class="toggle-password"
+        type="button"
+        data-target="password"
+        aria-label="Show password"
+        title="Show password"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
 
     <label for="confirmPassword">Confirm Password *</label>
-    <input
-      id="confirmPassword"
-      type="password"
-      minlength="8"
-      placeholder="Enter your password again"
-      autocomplete="new-password"
-      required
-    >
+
+    <div class="password-wrap">
+      <input
+        id="confirmPassword"
+        type="password"
+        minlength="8"
+        placeholder="Enter your password again"
+        autocomplete="new-password"
+        required
+      >
+
+      <button
+        class="toggle-password"
+        type="button"
+        data-target="confirmPassword"
+        aria-label="Show password"
+        title="Show password"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
 
     <button id="registerButton" type="submit">
       Create My Account
@@ -273,11 +346,35 @@ const codeSection = document.getElementById("codeSection");
 
 let registeredEmail = "";
 
+// Show or hide passwords
+document.querySelectorAll(".toggle-password").forEach(function(button) {
+  button.addEventListener("click", function() {
+    const input = document.getElementById(
+      button.dataset.target
+    );
+
+    const showing = input.type === "text";
+
+    input.type = showing ? "password" : "text";
+
+    button.setAttribute(
+      "aria-label",
+      showing ? "Show password" : "Hide password"
+    );
+
+    button.setAttribute(
+      "title",
+      showing ? "Show password" : "Hide password"
+    );
+  });
+});
+
 function showMessage(element, message, type) {
   element.textContent = message;
   element.className = "message " + type;
 }
 
+// Registration
 registerForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 
@@ -360,6 +457,7 @@ registerForm.addEventListener("submit", async function(event) {
   }
 });
 
+// Eight-digit email verification
 codeForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 
