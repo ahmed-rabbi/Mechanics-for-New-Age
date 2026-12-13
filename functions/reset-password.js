@@ -123,6 +123,7 @@ label {
 #message {
   margin-top: 18px;
   font-size: 14px;
+  text-align: center;
 }
 
 .back {
@@ -143,9 +144,26 @@ label {
 
   <p>Enter a new password for your M4NA account.</p>
 
-  <form id="resetForm">
+  <form id="resetForm" style="display:none">
 
     <label for="password">New Password</label>
+
+    <div style="
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+      gap:8px;
+      background:#f5f7f0;
+      padding:12px;
+      border-radius:8px;
+      margin:10px 0 15px;
+      font-size:13px;
+      color:#26321b;
+    ">
+      <div>✓ Minimum 8 characters</div>
+      <div>✓ Uppercase letter (A–Z)</div>
+      <div>✓ Lowercase letter (a–z)</div>
+      <div>✓ Number (0–9)</div>
+    </div>
 
     <div class="password-wrap">
       <input
@@ -203,7 +221,9 @@ label {
 
   </form>
 
-  <div id="message" role="status"></div>
+  <div id="message" role="status">
+    Checking your recovery link...
+  </div>
 
   <a class="back" href="/login">Return to Sign In</a>
 
@@ -214,14 +234,17 @@ const form = document.getElementById("resetForm");
 const message = document.getElementById("message");
 const button = document.getElementById("submitButton");
 
+const supabaseUrl = "${env.SUPABASE_URL}";
+const supabaseKey = "${env.SUPABASE_PUBLISHABLE_KEY}";
+
+let recoveryToken = null;
+
 // Independent show/hide controls
 document.querySelectorAll(".toggle-password").forEach(function(toggle) {
 
   toggle.addEventListener("click", function() {
 
-    const input = document.getElementById(
-      toggle.dataset.target
-    );
+    const input = document.getElementById(toggle.dataset.target);
 
     const showing = input.type === "password";
 
@@ -245,25 +268,84 @@ document.querySelectorAll(".toggle-password").forEach(function(toggle) {
 
 });
 
-const params = new URLSearchParams(
-  window.location.hash.substring(1)
-);
+async function initializeRecovery() {
 
-const accessToken = params.get("access_token");
-const tokenType = params.get("type");
-const recoveryError = params.get("error_description");
+  try {
 
-history.replaceState(null, "", window.location.pathname);
+    const hashParams = new URLSearchParams(
+      window.location.hash.substring(1)
+    );
 
-if (recoveryError) {
-  message.textContent =
-    "This recovery link is invalid or expired. Please request a new one.";
-  form.style.display = "none";
+    const queryParams = new URLSearchParams(
+      window.location.search
+    );
 
-} else if (!accessToken || tokenType !== "recovery") {
-  message.textContent =
-    "A valid password-reset link is required. Please request a new one.";
-  form.style.display = "none";
+    const recoveryError =
+      hashParams.get("error_description") ||
+      queryParams.get("error_description");
+
+    if (recoveryError) {
+      throw new Error(
+        "Your recovery link is invalid or expired. Please request a new one."
+      );
+    }
+
+    const accessToken = hashParams.get("access_token");
+    const tokenType = hashParams.get("type");
+
+    if (accessToken && tokenType === "recovery") {
+
+      recoveryToken = accessToken;
+
+    } else {
+
+      const code = queryParams.get("code");
+
+      if (!code) {
+        throw new Error(
+          "A valid password-reset link is required. Please request a new one."
+        );
+      }
+
+      const response = await fetch(
+        supabaseUrl + "/auth/v1/token?grant_type=pkce",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey
+          },
+          body: JSON.stringify({ auth_code: code })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.access_token) {
+        throw new Error(
+          "Your recovery link is invalid or expired. Please request a new one."
+        );
+      }
+
+      recoveryToken = result.access_token;
+    }
+
+    history.replaceState(null, "", window.location.pathname);
+
+    form.style.display = "block";
+
+    message.textContent =
+      "Recovery link verified. Enter your new password.";
+
+  } catch (error) {
+
+    form.style.display = "none";
+
+    message.textContent = error.message ||
+      "Unable to verify your recovery link. Please request a new one.";
+
+  }
+
 }
 
 form.addEventListener("submit", async function(event) {
@@ -271,11 +353,31 @@ form.addEventListener("submit", async function(event) {
   event.preventDefault();
 
   const password = document.getElementById("password").value;
-  const confirmation = document.getElementById("confirmPassword").value;
+
+  const confirmation =
+    document.getElementById("confirmPassword").value;
 
   if (password.length < 8) {
     message.textContent =
       "Password must contain at least 8 characters.";
+    return;
+  }
+
+  if (!/[A-Z]/.test(password)) {
+    message.textContent =
+      "Password must contain at least one uppercase letter.";
+    return;
+  }
+
+  if (!/[a-z]/.test(password)) {
+    message.textContent =
+      "Password must contain at least one lowercase letter.";
+    return;
+  }
+
+  if (!/[0-9]/.test(password)) {
+    message.textContent =
+      "Password must contain at least one number.";
     return;
   }
 
@@ -286,25 +388,33 @@ form.addEventListener("submit", async function(event) {
   }
 
   button.disabled = true;
+
   message.textContent = "Updating your password...";
 
   try {
 
     const response = await fetch(
-      "${env.SUPABASE_URL}/auth/v1/user",
+      supabaseUrl + "/auth/v1/user",
       {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          "apikey": "${env.SUPABASE_PUBLISHABLE_KEY}",
-          "Authorization": "Bearer " + accessToken
+          "apikey": supabaseKey,
+          "Authorization": "Bearer " + recoveryToken
         },
         body: JSON.stringify({ password })
       }
     );
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error("Password update failed.");
+      throw new Error(
+        result.message ||
+        result.msg ||
+        result.error_description ||
+        "Password update failed. HTTP " + response.status
+      );
     }
 
     message.textContent =
@@ -316,14 +426,15 @@ form.addEventListener("submit", async function(event) {
 
   } catch (error) {
 
-    message.textContent =
-      "Unable to update your password. Your recovery link may have expired. Please request a new one.";
+    message.textContent = error.message;
 
     button.disabled = false;
 
   }
 
 });
+
+initializeRecovery();
 </script>
 
 </body>
