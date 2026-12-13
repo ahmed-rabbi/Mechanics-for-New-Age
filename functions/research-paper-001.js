@@ -26,7 +26,7 @@ padding:23px 15px
 header h1{font-size:23px;margin:0 0 6px}
 header p{margin:0;color:#dce7ca}
 
-.wrap{max-width:1100px;margin:24px auto;padding:0 14px}
+.wrap{max-width:1450px;margin:24px auto;padding:0 14px}
 
 .title{text-align:center;margin:0 auto 18px}
 
@@ -73,89 +73,31 @@ outline:2px solid #b2cb70
 
 #paperViewport{
 width:100%;
-min-height:48vh
+min-height:48vh;
 }
 
 #paperViewport.vertical{
 height:auto;
-overflow:visible
-}
-
-#pageStage.vertical{
-display:block;
-width:100%
-}
-
-#pageStage.vertical .page-card{
-width:100%;
-margin-bottom:15px
+overflow:visible;
 }
 
 #paperViewport.horizontal{
-height:72vh;
-min-height:400px;
-overflow:hidden
+height:auto;
+overflow:visible;
 }
 
-#pageStage.horizontal{
-display:grid;
-grid-template-columns:repeat(2,minmax(0,1fr));
-gap:18px;
+#pageStage{
 width:100%;
-height:100%;
-padding:5px
-}
-
-#pageStage.horizontal .page-card{
-min-width:0;
-height:100%;
-overflow-y:auto
 }
 
 .page-card{
+width:100%;
 background:white;
 border:1px solid #e2e9d5;
 border-radius:9px;
-padding:clamp(12px,2.5vw,25px);
-line-height:1.85;
-overflow-wrap:anywhere
+padding:clamp(12px,2vw,22px);
+margin-bottom:20px;
 }
-
-.page-card h1,.page-card h2{
-color:#26321b;
-line-height:1.35
-}
-
-.page-card .m4na-paper-equation{
-background:#f7f9f2;
-border:1px solid #e2e9d5;
-padding:12px;
-margin:12px 0
-}
-
-.page-card table{
-border-collapse:collapse;
-width:100%;
-min-width:420px
-}
-
-.page-card .m4na-paper-table-wrap{
-overflow-x:auto
-}
-
-.page-card th{
-background:#26321b;
-color:white;
-padding:10px;
-text-align:left
-}
-
-.page-card td{
-border:1px solid #e2e9d5;
-padding:9px
-}
-
-.page-card a{color:#526b35}
 
 .page-heading{
 color:#526b35;
@@ -166,35 +108,84 @@ padding-bottom:8px;
 margin-bottom:15px
 }
 
-.translation{
-display:none;
-margin-top:22px;
-padding:15px;
-border-top:2px solid #b2cb70;
+/* Dual-language layout */
+
+.language-pair{
+display:grid;
+grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+gap:18px;
+align-items:start;
+}
+
+.language-panel{
+min-width:0;
+border:1px solid #e2e9d5;
+border-radius:9px;
+padding:clamp(12px,2vw,22px);
+line-height:1.85;
+overflow-wrap:anywhere;
+}
+
+.panel-heading{
+font-size:13px;
+font-weight:bold;
+color:#526b35;
+background:#f3f6ec;
+padding:10px;
+border-radius:6px;
+margin-bottom:15px;
+}
+
+.english-panel{order:1}
+.translated-panel{order:2}
+
+.panel-content h1,
+.panel-content h2{
+color:#26321b;
+line-height:1.35
+}
+
+.panel-content .m4na-paper-equation{
 background:#f7f9f2;
-border-radius:7px;
+border:1px solid #e2e9d5;
+padding:12px;
+margin:12px 0
+}
+
+.panel-content table{
+border-collapse:collapse;
+width:100%;
+min-width:420px
+}
+
+.panel-content .m4na-paper-table-wrap{
+overflow-x:auto
+}
+
+.panel-content th{
+background:#26321b;
+color:white;
+padding:10px;
+text-align:left
+}
+
+.panel-content td{
+border:1px solid #e2e9d5;
+padding:9px
+}
+
+.panel-content a{color:#526b35}
+
+.translation-content{
 white-space:pre-wrap;
 line-height:1.85;
 overflow-wrap:anywhere
-}
-
-.translation.visible{display:block}
-
-.translation h3{
-color:#26321b;
-margin-top:0
 }
 
 .translation-status{
 color:#69754d;
 font-size:13px;
 margin-top:10px
-}
-
-.pageinfo{
-text-align:center;
-color:#53634a;
-margin:12px
 }
 
 .loading{
@@ -207,6 +198,12 @@ color:#526b35
 color:#a12b20;
 text-align:center;
 padding:25px
+}
+
+.pageinfo{
+text-align:center;
+color:#53634a;
+margin:12px
 }
 
 #languageDock{
@@ -231,31 +228,48 @@ padding:8px;
 border-radius:6px
 }
 
-@media(max-width:600px){
+/* Optional stacked layout */
+
+#pageStage.stacked .language-pair{
+display:flex;
+flex-direction:column;
+}
+
+#pageStage.stacked .language-panel{
+width:100%;
+}
+
+#pageStage.stacked .translated-panel{order:1}
+#pageStage.stacked .english-panel{order:2}
+
+/* Mobile: translation first, English second */
+
+@media(max-width:700px){
 
 header h1{font-size:19px}
 
 .reader{padding:9px}
 
-#paperViewport.horizontal{
-height:68vh;
-min-height:350px
+.language-pair{
+display:flex;
+flex-direction:column;
+gap:12px;
 }
 
-#pageStage.horizontal{
-gap:8px;
-grid-template-columns:repeat(2,minmax(0,1fr))
+.language-panel{
+width:100%;
+padding:12px;
+font-size:14px;
 }
 
-#pageStage.horizontal .page-card{
-padding:9px;
-font-size:13px
-}
+.translated-panel{order:1}
+.english-panel{order:2}
 
 #languageDock{
 right:10px;
 bottom:10px
 }
+
 }
 </style>
 </head>
@@ -277,12 +291,12 @@ bottom:10px
 <section class="reader">
 
 <div class="tools">
-<button id="vertical" class="active">Vertical Reading</button>
-<button id="horizontal">Horizontal Reading</button>
+<button id="automatic" class="active">Automatic Layout</button>
+<button id="stacked">Stacked Layout</button>
 </div>
 
 <div id="paperViewport" class="vertical">
-<div id="pageStage" class="vertical">
+<div id="pageStage" class="automatic">
 <div class="loading">Verifying your M4NA membership...</div>
 </div>
 </div>
@@ -333,28 +347,67 @@ const info=document.getElementById('info');
 const prev=document.getElementById('prev');
 const next=document.getElementById('next');
 const lang=document.getElementById('languageSelect');
-const vertical=document.getElementById('vertical');
-const horizontal=document.getElementById('horizontal');
+const automatic=document.getElementById('automatic');
+const stacked=document.getElementById('stacked');
 
 let currentPage=1;
 let totalPages=0;
-let readingMode='vertical';
+let layoutMode='automatic';
 let loading=false;
 let requestNumber=0;
+let translationNumber=0;
 
 const pageCache={};
 const textCache={};
 
-function escapeHTML(value){
-return String(value).replace(/[&<>"']/g,function(c){
-return {
-'&':'&amp;',
-'<':'&lt;',
-'>':'&gt;',
-'"':'&quot;',
-"'":'&#39;'
-}[c];
-});
+function makePage(data,n){
+
+const card=document.createElement('article');
+card.className='page-card';
+
+const heading=document.createElement('div');
+heading.className='page-heading';
+heading.textContent='M4NA RESEARCH PAPER 001 — PAGE '+n;
+
+card.appendChild(heading);
+
+const pair=document.createElement('div');
+pair.className='language-pair';
+
+const english=document.createElement('section');
+english.className='language-panel english-panel';
+
+const englishHeading=document.createElement('div');
+englishHeading.className='panel-heading';
+englishHeading.textContent='ORIGINAL — ENGLISH';
+
+const englishContent=document.createElement('div');
+englishContent.className='panel-content';
+englishContent.innerHTML=data.html;
+
+english.appendChild(englishHeading);
+english.appendChild(englishContent);
+
+const translated=document.createElement('section');
+translated.className='language-panel translated-panel';
+
+const translatedHeading=document.createElement('div');
+translatedHeading.className='panel-heading';
+translatedHeading.textContent='CONVERTED LANGUAGE';
+
+const translatedContent=document.createElement('div');
+translatedContent.className='translation-content';
+translatedContent.textContent='Preparing translation...';
+
+translated.appendChild(translatedHeading);
+translated.appendChild(translatedContent);
+
+pair.appendChild(english);
+pair.appendChild(translated);
+
+card.appendChild(pair);
+
+return card;
 }
 
 async function getPage(n){
@@ -419,54 +472,32 @@ textCache[n]=data.text || '';
 return textCache[n];
 }
 
-function makePage(data,n){
-
-const card=document.createElement('article');
-card.className='page-card';
-
-const heading=document.createElement('div');
-heading.className='page-heading';
-heading.textContent='M4NA RESEARCH PAPER 001 — PAGE '+n;
-
-card.appendChild(heading);
-
-const content=document.createElement('div');
-content.className='paper-content';
-content.innerHTML=data.html;
-
-card.appendChild(content);
-
-const translation=document.createElement('div');
-translation.className='translation';
-translation.id='translation-'+n;
-
-card.appendChild(translation);
-
-return card;
-}
-
 async function translateCard(card,n,language){
 
-const box=card.querySelector('.translation');
+const translationId=++translationNumber;
 
-if(!box) return;
+const output=card.querySelector('.translation-content');
+const heading=card.querySelector('.translated-panel .panel-heading');
+
+if(!output) return;
+
+heading.textContent=language==='en'
+?'ENGLISH VERSION'
+:'TRANSLATION — '+lang.options[lang.selectedIndex].text;
 
 if(language==='en'){
-box.classList.remove('visible');
-box.innerHTML='';
+output.textContent='English is already displayed in the original panel. Select another language to see its translation here.';
 return;
 }
 
-box.classList.add('visible');
-box.innerHTML='<h3>Translation</h3><div>Translating page...</div>';
+output.textContent='Translating page...';
 
 try{
 
 const text=await getText(n);
 
 if(!text){
-box.innerHTML='<h3>Translation</h3><div>Translation text is unavailable.</div>';
-return;
+throw new Error('Translation text is unavailable.');
 }
 
 const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl='
@@ -489,35 +520,42 @@ if(part && part[0]) translated+=part[0];
 });
 }
 
-if(!translated) throw new Error('No translated text was returned.');
+if(!translated){
+throw new Error('No translated text was returned.');
+}
 
-box.innerHTML='';
+if(translationId!==translationNumber || lang.value!==language) return;
 
-const heading=document.createElement('h3');
-heading.textContent='Translation';
-
-const output=document.createElement('div');
 output.textContent=translated;
-
-box.appendChild(heading);
-box.appendChild(output);
 
 }catch(error){
 
-box.innerHTML='';
-const heading=document.createElement('h3');
-heading.textContent='Translation';
+if(translationId!==translationNumber || lang.value!==language) return;
 
-const message=document.createElement('div');
-message.textContent=error.message || 'Translation could not be completed.';
-
-box.appendChild(heading);
-box.appendChild(message);
+output.textContent=error.message || 'Translation could not be completed.';
 
 }
 }
 
-async function showPages(){
+async function translateVisibleCards(){
+
+const cards=stage.querySelectorAll('.page-card');
+
+for(const card of cards){
+
+const heading=card.querySelector('.page-heading');
+if(!heading) continue;
+
+const match=heading.textContent.match(/PAGE (\\d+)/);
+if(!match) continue;
+
+await translateCard(card,Number(match[1]),lang.value);
+
+}
+
+}
+
+async function showPage(){
 
 if(loading) return;
 
@@ -525,25 +563,12 @@ loading=true;
 
 const thisRequest=++requestNumber;
 
-stage.innerHTML='<div class="loading">Loading research pages...</div>';
-
+stage.innerHTML='<div class="loading">Loading research page...</div>';
 info.textContent='Loading...';
 
 try{
 
-const pageNumbers=readingMode==='horizontal'
-?[currentPage,currentPage+1]
-:[currentPage];
-
-const validNumbers=pageNumbers.filter(function(n){
-return n<=totalPages || totalPages===0;
-});
-
-const pages=await Promise.all(
-validNumbers.map(function(n){
-return getPage(n);
-})
-);
+const data=await getPage(currentPage);
 
 if(thisRequest!==requestNumber) return;
 
@@ -553,21 +578,10 @@ throw new Error('The total number of pages could not be determined.');
 
 stage.innerHTML='';
 
-for(let i=0;i<pages.length;i++){
-
-const pageNumber=validNumbers[i];
-const card=makePage(pages[i],pageNumber);
-
+const card=makePage(data,currentPage);
 stage.appendChild(card);
 
-if(lang.value!=='en'){
-translateCard(card,pageNumber,lang.value);
-}
-}
-
-if(pages.length===0){
-throw new Error('No research pages were returned.');
-}
+stage.className=layoutMode;
 
 no.value=currentPage;
 no.max=totalPages;
@@ -576,26 +590,24 @@ total.textContent='of '+totalPages;
 prev.disabled=currentPage<=1;
 next.disabled=currentPage>=totalPages;
 
-vertical.classList.toggle('active',readingMode==='vertical');
-horizontal.classList.toggle('active',readingMode==='horizontal');
+automatic.classList.toggle('active',layoutMode==='automatic');
+stacked.classList.toggle('active',layoutMode==='stacked');
 
-viewport.className=readingMode;
-stage.className=readingMode;
+info.textContent='Page '+currentPage+' of '+totalPages;
 
-info.textContent=readingMode==='horizontal'
-?'Pages '+currentPage+'–'+Math.min(currentPage+1,totalPages)+' of '+totalPages
-:'Page '+currentPage+' of '+totalPages;
+await translateCard(card,currentPage,lang.value);
 
 }catch(error){
 
 if(thisRequest===requestNumber){
 
 stage.innerHTML='';
+
 const message=document.createElement('div');
 message.className='error';
 message.textContent=error.message || 'Unable to load the research paper.';
-stage.appendChild(message);
 
+stage.appendChild(message);
 info.textContent='Reader could not load.';
 
 }
@@ -617,29 +629,19 @@ info.textContent='Please enter a page number between 1 and '+totalPages+'.';
 return;
 }
 
+if(loading) return;
+
 currentPage=n;
-showPages();
+showPage();
 
 }
 
 prev.addEventListener('click',function(){
-
-if(readingMode==='horizontal'){
-goToPage(Math.max(1,currentPage-2));
-}else{
 goToPage(currentPage-1);
-}
-
 });
 
 next.addEventListener('click',function(){
-
-if(readingMode==='horizontal'){
-goToPage(Math.min(totalPages,currentPage+2));
-}else{
 goToPage(currentPage+1);
-}
-
 });
 
 document.getElementById('go').addEventListener('click',function(){
@@ -652,43 +654,26 @@ goToPage(Number(no.value));
 }
 });
 
-vertical.addEventListener('click',function(){
-
-if(readingMode==='vertical') return;
-
-readingMode='vertical';
-showPages();
-
+automatic.addEventListener('click',function(){
+layoutMode='automatic';
+stage.className=layoutMode;
+automatic.classList.add('active');
+stacked.classList.remove('active');
 });
 
-horizontal.addEventListener('click',function(){
-
-if(readingMode==='horizontal') return;
-
-readingMode='horizontal';
-showPages();
-
+stacked.addEventListener('click',function(){
+layoutMode='stacked';
+stage.className=layoutMode;
+stacked.classList.add('active');
+automatic.classList.remove('active');
 });
 
 lang.addEventListener('change',function(){
-
-const cards=stage.querySelectorAll('.page-card');
-
-cards.forEach(function(card){
-
-const heading=card.querySelector('.page-heading');
-if(!heading) return;
-
-const match=heading.textContent.match(/PAGE (\\d+)/);
-if(!match) return;
-
-translateCard(card,Number(match[1]),lang.value);
-
+translationNumber++;
+translateVisibleCards();
 });
 
-});
-
-showPages();
+showPage();
 
 })();
 </script>
