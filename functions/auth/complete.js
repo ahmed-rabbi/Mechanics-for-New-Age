@@ -182,7 +182,18 @@ export async function onRequest(context) {
         );
       }
     }
-
+    // Ensure the central profile belongs to the verified email.
+    if (
+      typeof profile.email !== "string" ||
+      profile.email.trim().toLowerCase() !== email
+    ) {
+      return Response.json(
+        {
+          error: "Your verified email does not match your M4NA member profile."
+        },
+        { status: 403 }
+      );
+    }
     // 7. Preserve existing account moderation.
     if (profile.status !== "active") {
       return Response.json(
