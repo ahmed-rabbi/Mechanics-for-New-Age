@@ -314,7 +314,39 @@ footer {
 </header>
 
 <main class="container">
+<section style="
+  background:#fff;
+  border:1px solid #dce4d3;
+  border-radius:10px;
+  padding:18px;
+  margin-bottom:25px;
+  text-align:center;
+  box-shadow:0 3px 12px rgba(0,0,0,.06);
+">
+  <h2 style="color:#344b2c;margin:0 0 10px;">
+    M4NA Research Publications
+  </h2>
 
+  <h3 style="margin:12px 0 8px;">Research Paper 001</h3>
+
+  <p style="line-height:1.6;">
+    INSTANTANEOUS VELOCITY: A CRITICAL EXAMINATION OF
+    NEWTON’S LIMITING PROCESS AND THE PRIMACY OF
+    ACTUAL PHYSICAL MEASUREMENT
+  </p>
+
+  <p>Shah Ahmed Fazley Rabbi, BAM, ndc</p>
+
+  <a href="/research-paper-001" style="
+    display:inline-block;
+    background:#526b35;
+    color:white;
+    text-decoration:none;
+    padding:12px 22px;
+    border-radius:6px;
+    font-weight:bold;
+  ">Read Research Paper 001 →</a>
+</section>
 <section class="book-title">
   <h2>Theories &amp; Elaborations of the Classical Mechanics of M4NA Framework</h2>
   <p>Shah Ahmed Fazley Rabbi, BAM, ndc</p>
