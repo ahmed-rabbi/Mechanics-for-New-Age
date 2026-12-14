@@ -1,12 +1,25 @@
 export async function onRequest(context) {
-  const { env } = context;
+  const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
   const clientId = env.MINIORANGE_CLIENT_ID;
   const clientSecret = env.MINIORANGE_CLIENT_SECRET;
 
+  const requestUrl = new URL(request.url);
+
+  const allowedHosts = [
+    "m4na-research.pages.dev",
+    "research-paper-001-install.m4na-research.pages.dev"
+  ];
+
+  if (!allowedHosts.includes(requestUrl.hostname)) {
+    return new Response("Invalid authentication host.", {
+      status: 403
+    });
+  }
+
   const redirectUri =
-    "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
+    requestUrl.origin + "/auth/callback";
 
   if (!clientId || !clientSecret) {
     return new Response(
