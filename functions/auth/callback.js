@@ -2,8 +2,23 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
-  const redirectUri = "https://m4na-research.pages.dev/auth/callback";
+  const requestUrl = new URL(request.url);
 
+  const allowedHosts = [
+    "m4na-research.pages.dev",
+    "research-paper-001-install.m4na-research.pages.dev"
+  ];
+
+  if (!allowedHosts.includes(requestUrl.hostname)) {
+    return new Response("Invalid authentication host.", {
+      status: 403
+    });
+  }
+
+  const redirectUri =
+    requestUrl.origin + "/auth/callback";
+const supabaseSecret =
+  env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
@@ -23,7 +38,7 @@ if (!env.MINIORANGE_CLIENT_ID) missingSettings.push("MINIORANGE_CLIENT_ID");
 if (!env.MINIORANGE_CLIENT_SECRET) missingSettings.push("MINIORANGE_CLIENT_SECRET");
 if (!env.M4NA_SESSIONS) missingSettings.push("M4NA_SESSIONS");
 if (!env.SUPABASE_URL) missingSettings.push("SUPABASE_URL");
-if (!env.SUPABASE_SERVICE_ROLE_KEY) missingSettings.push("SUPABASE_SERVICE_ROLE_KEY");
+if (!supabaseSecret) missingSettings.push("SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY");
 
 if (missingSettings.length > 0) {
   console.error("M4NA missing configuration:", missingSettings);
@@ -165,15 +180,25 @@ if (missingSettings.length > 0) {
       encodeURIComponent(String(wordpressUserId)) +
       "&select=user_id,wordpress_user_id,display_name,email,status";
 
-    const centralProfileResponse = await fetch(
+   const centralProfileResponse = await fetch(
       profileUrl,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization":
-            "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
-          "Accept": "application/json"
-        }
+        headers: (() => {
+          const headers = {
+            "apikey": supabaseSecret,
+            "Accept": "application/json"
+          };
+
+          if (
+            !env.SUPABASE_SECRET_KEY &&
+            env.SUPABASE_SERVICE_ROLE_KEY
+          ) {
+            headers.Authorization =
+              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+          }
+
+          return headers;
+        })()
       }
     );
 
@@ -207,7 +232,7 @@ if (missingSettings.length > 0) {
 
     if (
       !member.user_id ||
-      member.wordpress_user_id !== wordpressUserId
+      Number(member.wordpress_user_id) !== wordpressUserId
     ) {
       return errorResponse(
         "Your central M4NA identity is incomplete.",

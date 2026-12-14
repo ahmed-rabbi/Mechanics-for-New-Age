@@ -9,17 +9,19 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   try {
-    if (
-      !env.M4NA_SESSIONS ||
-      !env.SUPABASE_URL ||
-      !env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
+    // 1. Check configuration.
+    const supabaseKey =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
       return Response.json(
         { error: "Library service is not configured." },
         { status: 503 }
       );
     }
 
+    // 2. Validate requested page number.
     const pageNumber = Number(params.page);
 
     if (
@@ -30,7 +32,7 @@ export async function onRequestGet({ request, env, params }) {
       return new Response("Page not found.", { status: 404 });
     }
 
-    // Verify the existing M4NA session.
+    // 3. Read M4NA session cookie.
     const cookieHeader = request.headers.get("Cookie") || "";
 
     const sessionCookie = cookieHeader
@@ -42,10 +44,11 @@ export async function onRequestGet({ request, env, params }) {
       ? sessionCookie.substring("m4na_session=".length)
       : "";
 
-    if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+    if (!/^[a-f0-9]{64}$/.test(sessionId)) {
       return unauthorized();
     }
 
+    // 4. Verify session in Cloudflare KV.
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
     );
@@ -61,25 +64,43 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // Verify active central M4NA membership.
+    // 5. Prepare Supabase headers.
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
+    const supabaseHeaders = {
+      "apikey": supabaseKey
+    };
+
+    // Legacy service-role JWT compatibility.
+    if (
+      !env.SUPABASE_SECRET_KEY &&
+      supabaseKey.startsWith("eyJ")
+    ) {
+      supabaseHeaders["Authorization"] = `Bearer ${supabaseKey}`;
+    }
+
+    // 6. Verify current M4NA membership.
     const profileResponse = await fetch(
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,status`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+        headers: supabaseHeaders
       }
     );
 
     if (!profileResponse.ok) {
+      console.error(
+        "Membership verification failed:",
+        profileResponse.status
+      );
+
       return Response.json(
         { error: "Unable to verify membership." },
-        { status: 503 }
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" }
+        }
       );
     }
 
@@ -91,8 +112,9 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // Retrieve the private book text, caching it in the existing KV.
+    // 7. Retrieve private book text, using KV cache.
     const cacheKey = "library:text:en:v1";
+
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
     if (!bookData) {
@@ -107,25 +129,27 @@ export async function onRequestGet({ request, env, params }) {
       const bookResponse = await fetch(
         `${supabaseUrl}/storage/v1/object/m4na-digital-library/${encodedPath}`,
         {
-          headers: {
-            "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-            "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-          }
+          headers: supabaseHeaders
         }
       );
 
       if (!bookResponse.ok) {
-        console.error("Book text retrieval failed:", bookResponse.status);
+        console.error(
+          "Book text retrieval failed:",
+          bookResponse.status
+        );
 
         return Response.json(
           { error: "Book text is temporarily unavailable." },
-          { status: 503 }
+          {
+            status: 503,
+            headers: { "Cache-Control": "no-store" }
+          }
         );
       }
 
       bookData = await bookResponse.text();
 
-      // Cache for one hour.
       await env.M4NA_SESSIONS.put(
         cacheKey,
         bookData,
@@ -133,6 +157,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
+    // 8. Extract requested page.
     const book = JSON.parse(bookData);
 
     if (!Array.isArray(book.pages)) {
@@ -147,6 +172,7 @@ export async function onRequestGet({ request, env, params }) {
       return new Response("Page not found.", { status: 404 });
     }
 
+    // 9. Return requested English text.
     return Response.json(
       {
         pdf_page: pageNumber,

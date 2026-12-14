@@ -64,19 +64,18 @@ button {
 
 <h2>M4NA Email Confirmation</h2>
 
-<p>Request a new confirmation email for your existing M4NA account.</p>
+<p>Enter your registered email address to request a new eight-digit verification code.</p>
 
 <form id="resendForm">
 
 <input
   type="email"
   id="email"
-  value="ahmedrabbi989900@gmail.com"
-  required
+    required
 >
 
 <button type="submit" id="submitButton">
-Send Confirmation Email
+Resend Verification Code
 </button>
 
 </form>

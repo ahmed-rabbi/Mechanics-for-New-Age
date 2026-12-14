@@ -10,17 +10,22 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
-  if (!sessionId) {
+if (!/^[a-f0-9]{64}$/.test(sessionId)) {
     return Response.json(
       { authenticated: false },
       { status: 401 }
     );
   }
 
+  // Accept either existing Supabase secret variable name.
+  const supabaseSecret =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY;
+
   if (
     !env.M4NA_SESSIONS ||
     !env.SUPABASE_URL ||
-    !env.SUPABASE_SERVICE_ROLE_KEY
+    !supabaseSecret
   ) {
     return Response.json(
       { error: "M4NA authentication is not configured." },
@@ -49,22 +54,34 @@ export async function onRequestGet({ request, env }) {
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // Recheck the member's current status in Supabase.
     const profileResponse = await fetch(
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,display_name,email,status`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+              headers: (() => {
+          const headers = {
+            "apikey": supabaseSecret,
+            "Accept": "application/json"
+          };
+
+          if (
+            !env.SUPABASE_SECRET_KEY &&
+            env.SUPABASE_SERVICE_ROLE_KEY
+          ) {
+            headers.Authorization =
+              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+          }
+
+          return headers;
+        })()
       }
     );
 
     if (!profileResponse.ok) {
       console.error(
         "M4NA member status check failed:",
+        profileResponse.status,
         await profileResponse.text()
       );
 
@@ -77,7 +94,6 @@ export async function onRequestGet({ request, env }) {
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
-    // Invalidate sessions for suspended, banned, or removed members.
     if (!profile || profile.status !== "active") {
       await env.M4NA_SESSIONS.delete(
         "session:" + sessionId
@@ -116,7 +132,10 @@ export async function onRequestGet({ request, env }) {
     console.error("M4NA session lookup error:", error);
 
     return Response.json(
-      { authenticated: false, error: "Session verification failed." },
+      {
+        authenticated: false,
+        error: "Session verification failed."
+      },
       { status: 500 }
     );
   }

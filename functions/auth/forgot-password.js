@@ -17,13 +17,11 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const redirectTo =
-      "https://m4na-research.pages.dev/reset-password";
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
+    // Request password recovery using Supabase email OTP.
     const response = await fetch(
-      env.SUPABASE_URL +
-      "/auth/v1/recover?redirect_to=" +
-      encodeURIComponent(redirectTo),
+      `${supabaseUrl}/auth/v1/recover`,
       {
         method: "POST",
         headers: {
@@ -39,7 +37,9 @@ export async function onRequestPost({ request, env }) {
       console.error("M4NA password recovery error:", error);
 
       return Response.json(
-        { error: "Unable to send the recovery email. Please try again later." },
+        {
+          error: "Unable to send the recovery code. Please try again later."
+        },
         { status: 400 }
       );
     }
@@ -47,7 +47,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json({
       success: true,
       message:
-        "If an account exists for this email, a password-reset link will be sent."
+        "If an account exists for this email, an eight-digit recovery code will be sent."
     });
 
   } catch (error) {

@@ -44,13 +44,9 @@ export async function onRequest({ request, env }) {
           "apikey": env.SUPABASE_PUBLISHABLE_KEY
         },
         body: JSON.stringify({
-          type: "signup",
-          email: email,
-          options: {
-            emailRedirectTo:
-              "https://m4na-research.pages.dev/auth/verify"
-          }
-        })
+  type: "signup",
+  email: email
+})
       }
     );
 

@@ -8,10 +8,10 @@ export async function onRequest(context) {
     );
   }
 
-  if (
+   if (
     !env.SUPABASE_URL ||
     !env.SUPABASE_PUBLISHABLE_KEY ||
-    !env.SUPABASE_SERVICE_ROLE_KEY ||
+    !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY) ||
     !env.M4NA_SESSIONS
   ) {
     return Response.json(
@@ -37,7 +37,7 @@ export async function onRequest(context) {
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // 1. Verify the Supabase access token.
+    // 1. Verify the Supabase access token with Supabase Auth.
     const authResponse = await fetch(
       `${supabaseUrl}/auth/v1/user`,
       {
@@ -81,12 +81,23 @@ export async function onRequest(context) {
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,display_name,email,status`;
 
+    // 4. Prepare secure Supabase server-side headers.
+    const supabaseSecret =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY;
+
     const serviceHeaders = {
-      "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-      "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+      "apikey": supabaseSecret
     };
 
-    // 4. Retrieve the existing member profile.
+    // Legacy service-role keys are JWTs and require a Bearer header.
+    // New sb_secret keys are used through the apikey header.
+    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
+      serviceHeaders.Authorization =
+        `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`;
+    }
+
+    // 5. Retrieve the existing member profile.
     let profileResponse = await fetch(profileUrl, {
       headers: serviceHeaders
     });
@@ -106,7 +117,7 @@ export async function onRequest(context) {
     let profiles = await profileResponse.json();
     let profile = profiles[0] || null;
 
-    // 5. Automatically create a profile if it does not exist.
+  // 6. Automatically create a profile if it does not exist.
     if (!profile) {
       const metadata = authUser.user_metadata || {};
 
@@ -171,7 +182,18 @@ export async function onRequest(context) {
         );
       }
     }
-
+    // Ensure the central profile belongs to the verified email.
+    if (
+      typeof profile.email !== "string" ||
+      profile.email.trim().toLowerCase() !== email
+    ) {
+      return Response.json(
+        {
+          error: "Your verified email does not match your M4NA member profile."
+        },
+        { status: 403 }
+      );
+    }
     // 7. Preserve existing account moderation.
     if (profile.status !== "active") {
       return Response.json(
@@ -204,11 +226,11 @@ export async function onRequest(context) {
       .map(byte => byte.toString(16).padStart(2, "0"))
       .join("");
 
-    const sessionUser = {
-      id: userId,
-      name: displayName,
-      email: profile.email || email
-    };
+   const sessionUser = {
+  id: userId,
+  name: displayName,
+  email: email
+};
 
     // 9. Store the session for seven days.
     await env.M4NA_SESSIONS.put(
