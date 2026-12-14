@@ -4,7 +4,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M4NA Classical Mechanics Digital Library</title>
+<title>Theories & Elaborations of M4NA Classical Mechanics</title>
 
 <style>
 *{box-sizing:border-box}
@@ -71,11 +71,6 @@ background:#26321b;
 outline:2px solid #b2cb70
 }
 
-#paperViewport{
-width:100%;
-min-height:48vh;
-}
-
 #pageStage{width:100%}
 
 .page-card{
@@ -84,7 +79,7 @@ background:white;
 border:1px solid #e2e9d5;
 border-radius:9px;
 padding:clamp(12px,2vw,22px);
-margin-bottom:20px;
+margin-bottom:20px
 }
 
 .page-heading{
@@ -100,7 +95,7 @@ margin-bottom:15px
 display:grid;
 grid-template-columns:minmax(0,1fr) minmax(0,1fr);
 gap:18px;
-align-items:start;
+align-items:start
 }
 
 .language-panel{
@@ -109,7 +104,7 @@ border:1px solid #e2e9d5;
 border-radius:9px;
 padding:clamp(12px,2vw,22px);
 line-height:1.85;
-overflow-wrap:anywhere;
+overflow-wrap:anywhere
 }
 
 .panel-heading{
@@ -119,7 +114,7 @@ color:#526b35;
 background:#f3f6ec;
 padding:10px;
 border-radius:6px;
-margin-bottom:15px;
+margin-bottom:15px
 }
 
 .english-panel{order:1}
@@ -130,6 +125,7 @@ margin-bottom:15px;
 white-space:pre-wrap;
 line-height:1.85;
 overflow-wrap:anywhere;
+word-break:normal
 }
 
 .translation-status{
@@ -178,21 +174,15 @@ padding:8px;
 border-radius:6px
 }
 
-/* Stacked layout */
-
 #pageStage.stacked .language-pair{
 display:flex;
-flex-direction:column;
+flex-direction:column
 }
 
-#pageStage.stacked .language-panel{
-width:100%;
-}
+#pageStage.stacked .language-panel{width:100%}
 
 #pageStage.stacked .translated-panel{order:1}
 #pageStage.stacked .english-panel{order:2}
-
-/* Mobile layout */
 
 @media(max-width:700px){
 
@@ -203,13 +193,13 @@ header h1{font-size:19px}
 .language-pair{
 display:flex;
 flex-direction:column;
-gap:12px;
+gap:12px
 }
 
 .language-panel{
 width:100%;
 padding:12px;
-font-size:14px;
+font-size:14px
 }
 
 .translated-panel{order:1}
@@ -245,10 +235,8 @@ bottom:10px
 <button id="stacked">Stacked Layout</button>
 </div>
 
-<div id="paperViewport">
 <div id="pageStage" class="automatic">
 <div class="loading">Verifying your M4NA membership...</div>
-</div>
 </div>
 
 <div class="nav">
@@ -256,8 +244,8 @@ bottom:10px
 
 <label>
 Page
-<input id="pageNo" type="number" min="1" max="365"
-value="1" style="width:65px;padding:9px">
+<input id="pageNo" type="number" min="1" max="365" value="1"
+style="width:65px;padding:9px">
 </label>
 
 <span id="total">of 365</span>
@@ -274,7 +262,7 @@ value="1" style="width:65px;padding:9px">
 <label for="languageSelect">Reading language</label>
 <select id="languageSelect">
 <option value="en">English</option>
-<option value="bn" selected>বাংলা (Bengali)</option>
+<option value="bn">বাংলা (Bengali)</option>
 <option value="ar">العربية (Arabic)</option>
 <option value="hi">हिन्दी (Hindi)</option>
 <option value="id">Indonesian</option>
@@ -309,14 +297,14 @@ let translationNumber=0;
 const pageCache={};
 const translationCache={};
 
-function makePage(text,n){
+function makePage(data,n){
 
 const card=document.createElement('article');
 card.className='page-card';
 
 const heading=document.createElement('div');
 heading.className='page-heading';
-heading.textContent='M4NA CLASSICAL MECHANICS LIBRARY — PAGE '+n;
+heading.textContent='M4NA CLASSICAL MECHANICS — PAGE '+n;
 
 card.appendChild(heading);
 
@@ -332,7 +320,9 @@ englishHeading.textContent='ORIGINAL — ENGLISH';
 
 const englishContent=document.createElement('div');
 englishContent.className='panel-content';
-englishContent.textContent=text || 'No extracted English text is available for this page.';
+
+/* Display original book text safely as plain text. */
+englishContent.textContent=data.text_en || 'No English text is available for this page.';
 
 english.appendChild(englishHeading);
 english.appendChild(englishContent);
@@ -346,7 +336,7 @@ translatedHeading.textContent='CONVERTED LANGUAGE';
 
 const translatedContent=document.createElement('div');
 translatedContent.className='translation-content';
-translatedContent.textContent='Preparing translation...';
+translatedContent.textContent='Select a language to translate this page.';
 
 translated.appendChild(translatedHeading);
 translated.appendChild(translatedContent);
@@ -361,7 +351,9 @@ return card;
 
 async function getPage(n){
 
-if(pageCache[n]!==undefined) return pageCache[n];
+if(pageCache[n]!==undefined){
+return pageCache[n];
+}
 
 const response=await fetch(
 '/api/library/text/'+n,
@@ -380,96 +372,177 @@ if(response.status===503){
 throw new Error('The library service is temporarily unavailable. Please try again later.');
 }
 
+if(response.status===404){
+throw new Error('Book page '+n+' could not be found.');
+}
+
 if(!response.ok){
-throw new Error('Unable to load library page '+n+'.');
+throw new Error('Unable to load book page '+n+'.');
 }
 
 const data=await response.json();
 
-const text=data.text_en || '';
+if(typeof data.text_en!=='string'){
+throw new Error('The original English book text is missing.');
+}
 
-pageCache[n]=text;
+pageCache[n]=data;
 
-return text;
+return data;
+}
+
+function splitText(text,maxLength){
+
+const paragraphs=text.split(/\\n+/);
+const chunks=[];
+let current='';
+
+paragraphs.forEach(function(paragraph){
+
+if(!paragraph) return;
+
+if(paragraph.length>maxLength){
+
+if(current){
+chunks.push(current);
+current='';
+}
+
+for(let i=0;i<paragraph.length;i+=maxLength){
+chunks.push(paragraph.substring(i,i+maxLength));
+}
+
+return;
+}
+
+if(current.length+paragraph.length+2>maxLength){
+
+if(current) chunks.push(current);
+current=paragraph;
+
+}else{
+
+current=current
+?current+'\\n\\n'+paragraph
+:paragraph;
+
+}
+
+});
+
+if(current) chunks.push(current);
+
+return chunks;
+}
+
+async function translateText(text,language){
+
+const chunks=splitText(text,3500);
+const translatedChunks=[];
+
+for(let i=0;i<chunks.length;i++){
+
+const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl='
++encodeURIComponent(language)
++'&dt=t&q='+encodeURIComponent(chunks[i]);
+
+const response=await fetch(url);
+
+if(!response.ok){
+throw new Error('Translation service is unavailable. Please try again.');
+}
+
+const result=await response.json();
+
+let translated='';
+
+if(Array.isArray(result[0])){
+
+result[0].forEach(function(part){
+
+if(part && part[0]){
+translated+=part[0];
+}
+
+});
+
+}
+
+if(!translated){
+throw new Error('The translation service returned no translated text.');
+}
+
+translatedChunks.push(translated);
+
+}
+
+return translatedChunks.join('\\n\\n');
 }
 
 async function translateCard(card,n,language){
 
-const translationId=++translationNumber;
+const thisTranslation=++translationNumber;
 
 const output=card.querySelector('.translation-content');
 const heading=card.querySelector('.translated-panel .panel-heading');
 
-if(!output) return;
+if(!output || !heading) return;
 
 heading.textContent=language==='en'
 ?'ENGLISH VERSION'
 :'TRANSLATION — '+lang.options[lang.selectedIndex].text;
 
 if(language==='en'){
+
 output.textContent='English is already displayed in the original panel. Select another language to see its translation here.';
 return;
+
 }
 
-const key=n+':'+language;
+const cacheKey=n+':'+language;
 
-if(translationCache[key]){
-output.textContent=translationCache[key];
+if(translationCache[cacheKey]!==undefined){
+
+output.textContent=translationCache[cacheKey];
 return;
+
 }
 
 output.textContent='Translating page...';
 
 try{
 
-const text=pageCache[n];
+const data=await getPage(n);
 
-if(!text){
-throw new Error('Translation text is unavailable for this page.');
+if(!data.text_en.trim()){
+throw new Error('There is no English text to translate on this page.');
 }
 
-const chunks=text.match(/[\\s\\S]{1,2500}/g) || [];
-let translated='';
+const translated=await translateText(data.text_en,language);
 
-for(const chunk of chunks){
-
-const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl='
-+encodeURIComponent(language)
-+'&dt=t&q='+encodeURIComponent(chunk);
-
-const response=await fetch(url);
-
-if(!response.ok){
-throw new Error('Translation service unavailable.');
+if(
+thisTranslation!==translationNumber ||
+lang.value!==language
+){
+return;
 }
 
-const result=await response.json();
-
-if(Array.isArray(result[0])){
-result[0].forEach(function(part){
-if(part && part[0]) translated+=part[0];
-});
-}
-
-}
-
-if(!translated){
-throw new Error('No translated text was returned.');
-}
-
-translationCache[key]=translated;
-
-if(translationId!==translationNumber || lang.value!==language) return;
-
+translationCache[cacheKey]=translated;
 output.textContent=translated;
 
 }catch(error){
 
-if(translationId!==translationNumber || lang.value!==language) return;
+if(
+thisTranslation!==translationNumber ||
+lang.value!==language
+){
+return;
+}
 
 output.textContent=error.message || 'Translation could not be completed.';
 
 }
+
 }
 
 async function showPage(){
@@ -480,20 +553,20 @@ loading=true;
 
 const thisRequest=++requestNumber;
 
-stage.innerHTML='<div class="loading">Loading library page...</div>';
+stage.innerHTML='<div class="loading">Loading book page...</div>';
 info.textContent='Loading...';
 
 try{
 
-const text=await getPage(currentPage);
+const data=await getPage(currentPage);
 
 if(thisRequest!==requestNumber) return;
 
 stage.innerHTML='';
 
-const card=makePage(text,currentPage);
-stage.appendChild(card);
+const card=makePage(data,currentPage);
 
+stage.appendChild(card);
 stage.className=layoutMode;
 
 no.value=currentPage;
@@ -516,9 +589,10 @@ stage.innerHTML='';
 
 const message=document.createElement('div');
 message.className='error';
-message.textContent=error.message || 'Unable to load the library.';
+message.textContent=error.message || 'Unable to load the book.';
 
 stage.appendChild(message);
+
 info.textContent='Reader could not load.';
 
 }
@@ -536,8 +610,10 @@ loading=false;
 function goToPage(n){
 
 if(!Number.isInteger(n) || n<1 || n>totalPages){
+
 info.textContent='Please enter a page number between 1 and '+totalPages+'.';
 return;
+
 }
 
 if(loading) return;
@@ -560,79 +636,50 @@ goToPage(Number(no.value));
 });
 
 no.addEventListener('keydown',function(event){
+
 if(event.key==='Enter'){
 goToPage(Number(no.value));
 }
+
 });
 
 automatic.addEventListener('click',function(){
+
 layoutMode='automatic';
 stage.className=layoutMode;
+
 automatic.classList.add('active');
 stacked.classList.remove('active');
+
 });
 
 stacked.addEventListener('click',function(){
+
 layoutMode='stacked';
 stage.className=layoutMode;
+
 stacked.classList.add('active');
 automatic.classList.remove('active');
+
 });
 
 lang.addEventListener('change',function(){
+
 translationNumber++;
+
 const card=stage.querySelector('.page-card');
+
 if(card){
 translateCard(card,currentPage,lang.value);
 }
-});
-
-document.addEventListener('keydown',function(event){
-
-if(event.target===no) return;
-
-if(event.key==='ArrowLeft' && currentPage>1){
-goToPage(currentPage-1);
-}
-
-if(event.key==='ArrowRight' && currentPage<totalPages){
-goToPage(currentPage+1);
-}
 
 });
-
-async function verifyMembership(){
-
-try{
-
-const text=await getPage(1);
-
-pageCache[1]=text;
 
 showPage();
-
-}catch(error){
-
-stage.innerHTML='';
-
-const message=document.createElement('div');
-message.className='error';
-message.textContent=error.message || 'Unable to verify your M4NA membership.';
-
-stage.appendChild(message);
-
-info.textContent='Please sign in to continue.';
-
-}
-
-}
-
-verifyMembership();
 
 })();
 </script>
 
-<!-- M4NA AI Research Assistant -->
 <script
 src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
 data-site="https://mechanicsfornewage.com"
