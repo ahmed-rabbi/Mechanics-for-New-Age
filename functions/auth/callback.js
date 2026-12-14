@@ -2,7 +2,21 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
-const redirectUri = "https://research-paper-001-install.m4na-research.pages.dev/auth/callback";
+  const requestUrl = new URL(request.url);
+
+  const allowedHosts = [
+    "m4na-research.pages.dev",
+    "research-paper-001-install.m4na-research.pages.dev"
+  ];
+
+  if (!allowedHosts.includes(requestUrl.hostname)) {
+    return new Response("Invalid authentication host.", {
+      status: 403
+    });
+  }
+
+  const redirectUri =
+    requestUrl.origin + "/auth/callback";
 const supabaseSecret =
   env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const clearStateCookie =
@@ -166,15 +180,25 @@ if (missingSettings.length > 0) {
       encodeURIComponent(String(wordpressUserId)) +
       "&select=user_id,wordpress_user_id,display_name,email,status";
 
-    const centralProfileResponse = await fetch(
+   const centralProfileResponse = await fetch(
       profileUrl,
       {
-        headers: {
-         "apikey": supabaseSecret,
-          "Authorization":
-           "Bearer " + supabaseSecret,
-          "Accept": "application/json"
-        }
+        headers: (() => {
+          const headers = {
+            "apikey": supabaseSecret,
+            "Accept": "application/json"
+          };
+
+          if (
+            !env.SUPABASE_SECRET_KEY &&
+            env.SUPABASE_SERVICE_ROLE_KEY
+          ) {
+            headers.Authorization =
+              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+          }
+
+          return headers;
+        })()
       }
     );
 
