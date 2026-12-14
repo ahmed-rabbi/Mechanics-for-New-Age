@@ -1,4 +1,3 @@
-```javascript
 export async function onRequestGet() {
 const html = `<!doctype html>
 <html lang="en">
@@ -652,4 +651,3 @@ headers:{
 }
 });
 }
-```
