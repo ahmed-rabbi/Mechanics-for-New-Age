@@ -14,7 +14,7 @@ export async function onRequest(context) {
 body {
   margin: 0;
   min-height: 100vh;
-  padding: 30px 15px;
+  padding: 20px 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -25,49 +25,49 @@ body {
 
 .container {
   width: 100%;
-  max-width: 460px;
+  max-width: 420px;
   background: #ffffff;
-  padding: 38px 32px;
+  padding: 28px 30px;
   border: 1px solid #e4ead8;
-  border-radius: 15px;
-  box-shadow: 0 10px 35px rgba(38,50,27,.07);
+  border-radius: 13px;
+  box-shadow: 0 10px 30px rgba(38,50,27,.07);
 }
 
 .brand {
   text-align: center;
   color: #78963d;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: bold;
   letter-spacing: 1.5px;
 }
 
 h1 {
   text-align: center;
-  font-size: 27px;
-  margin: 15px 0 8px;
+  font-size: 25px;
+  margin: 12px 0 7px;
 }
 
 .subtitle {
   text-align: center;
   color: #697260;
-  font-size: 14px;
-  line-height: 1.6;
-  margin-bottom: 28px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 20px;
 }
 
 label {
   display: block;
   font-size: 13px;
   font-weight: bold;
-  margin: 17px 0 7px;
+  margin: 13px 0 6px;
 }
 
 input {
   width: 100%;
-  padding: 13px 14px;
+  padding: 12px;
   border: 1px solid #dce3d2;
   border-radius: 7px;
-  font-size: 15px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -76,15 +76,56 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(178,203,112,.18);
 }
 
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  padding-right: 45px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 5px;
+  background: transparent;
+  border: none;
+  color: #718052;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-password:hover {
+  background: transparent;
+  color: #526b35;
+}
+
+.toggle-password svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 button {
   width: 100%;
-  padding: 14px;
-  margin-top: 22px;
+  padding: 13px;
+  margin-top: 19px;
   border: none;
   border-radius: 7px;
   background: #78963d;
   color: white;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: bold;
   cursor: pointer;
 }
@@ -100,11 +141,11 @@ button:disabled {
 
 .message {
   display: none;
-  margin-top: 17px;
-  padding: 12px;
+  margin-top: 14px;
+  padding: 11px;
   border-radius: 7px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .success {
@@ -122,14 +163,14 @@ button:disabled {
 .divider {
   height: 1px;
   background: #e8ecdf;
-  margin: 28px 0;
+  margin: 22px 0;
 }
 
 .login {
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   color: #697260;
-  margin-top: 23px;
+  margin-top: 19px;
 }
 
 .login a {
@@ -143,10 +184,20 @@ button:disabled {
 }
 
 .note {
-  font-size: 12px;
+  font-size: 11px;
   color: #77806c;
-  line-height: 1.6;
-  margin-top: 12px;
+  line-height: 1.5;
+  margin-top: 10px;
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 23px 20px;
+  }
+
+  h1 {
+    font-size: 23px;
+  }
 }
 </style>
 </head>
@@ -166,44 +217,67 @@ button:disabled {
 
   <form id="registerForm">
 
-    <label for="displayName">Display Name *</label>
-    <input
-      id="displayName"
-      type="text"
-      maxlength="100"
-      placeholder="Enter your display name"
-      autocomplete="name"
-      required
-    >
-
     <label for="email">Email Address *</label>
     <input
       id="email"
       type="email"
       placeholder="Enter your email address"
       autocomplete="email"
+      maxlength="254"
       required
     >
 
     <label for="password">Password *</label>
-    <input
-      id="password"
-      type="password"
-      minlength="8"
-      placeholder="At least 8 characters"
-      autocomplete="new-password"
-      required
-    >
+
+    <div class="password-wrap">
+      <input
+        id="password"
+        type="password"
+        minlength="8"
+        placeholder="At least 8 characters"
+        autocomplete="new-password"
+        required
+      >
+
+      <button
+        class="toggle-password"
+        type="button"
+        data-target="password"
+        aria-label="Show password"
+        title="Show password"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
 
     <label for="confirmPassword">Confirm Password *</label>
-    <input
-      id="confirmPassword"
-      type="password"
-      minlength="8"
-      placeholder="Enter your password again"
-      autocomplete="new-password"
-      required
-    >
+
+    <div class="password-wrap">
+      <input
+        id="confirmPassword"
+        type="password"
+        minlength="8"
+        placeholder="Enter your password again"
+        autocomplete="new-password"
+        required
+      >
+
+      <button
+        class="toggle-password"
+        type="button"
+        data-target="confirmPassword"
+        aria-label="Show password"
+        title="Show password"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
 
     <button id="registerButton" type="submit">
       Create My Account
@@ -217,28 +291,28 @@ button:disabled {
 
     <div class="divider"></div>
 
-    <h2 style="text-align:center;font-size:20px;">
+    <h2 style="text-align:center;font-size:19px;">
       Verify Your Email
     </h2>
 
     <p class="subtitle">
-      Enter the verification code sent to your email address.
+      Enter the eight-digit verification code sent to your email address.
     </p>
 
     <form id="codeForm">
 
-      <label for="verificationCode">Verification Code</label>
+      <label for="verificationCode">Verification Code *</label>
 
-     <input
-  id="verificationCode"
-  type="text"
-  inputmode="numeric"
-  autocomplete="one-time-code"
-  placeholder="Enter your six-digit code"
-  maxlength="6"
-  pattern="[0-9]{6}"
-  required
->
+      <input
+        id="verificationCode"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        placeholder="Enter your eight-digit code"
+        maxlength="8"
+        pattern="[0-9]{8}"
+        required
+      >
 
       <button id="verifyButton" type="submit">
         Verify Email & Continue
@@ -265,28 +339,49 @@ button:disabled {
 <script>
 const registerForm = document.getElementById("registerForm");
 const codeForm = document.getElementById("codeForm");
+
 const registerMessage = document.getElementById("registerMessage");
 const codeMessage = document.getElementById("codeMessage");
 const codeSection = document.getElementById("codeSection");
 
 let registeredEmail = "";
 
+// Show or hide passwords
+document.querySelectorAll(".toggle-password").forEach(function(button) {
+  button.addEventListener("click", function() {
+    const input = document.getElementById(
+      button.dataset.target
+    );
+
+    const showing = input.type === "text";
+
+    input.type = showing ? "password" : "text";
+
+    button.setAttribute(
+      "aria-label",
+      showing ? "Show password" : "Hide password"
+    );
+
+    button.setAttribute(
+      "title",
+      showing ? "Show password" : "Hide password"
+    );
+  });
+});
+
 function showMessage(element, message, type) {
   element.textContent = message;
   element.className = "message " + type;
 }
 
+// Registration
 registerForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 
-  const displayName =
-    document.getElementById("displayName").value.trim();
+  const email = document.getElementById("email")
+    .value.trim().toLowerCase();
 
-  const email =
-    document.getElementById("email").value.trim().toLowerCase();
-
-  const password =
-    document.getElementById("password").value;
+  const password = document.getElementById("password").value;
 
   const confirmPassword =
     document.getElementById("confirmPassword").value;
@@ -300,7 +395,17 @@ registerForm.addEventListener("submit", async function(event) {
     return;
   }
 
+  if (password.length < 8) {
+    showMessage(
+      registerMessage,
+      "Your password must contain at least 8 characters.",
+      "error"
+    );
+    return;
+  }
+
   const button = document.getElementById("registerButton");
+
   button.disabled = true;
   button.textContent = "Creating Account...";
 
@@ -311,7 +416,7 @@ registerForm.addEventListener("submit", async function(event) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        display_name: displayName,
+        display_name: email,
         email: email,
         password: password
       })
@@ -329,7 +434,7 @@ registerForm.addEventListener("submit", async function(event) {
 
     showMessage(
       registerMessage,
-      result.message,
+      result.message || "Your account has been created. Please verify your email.",
       "success"
     );
 
@@ -337,8 +442,14 @@ registerForm.addEventListener("submit", async function(event) {
 
     document.getElementById("email").readOnly = true;
 
+    document.getElementById("verificationCode").focus();
+
   } catch (error) {
-    showMessage(registerMessage, error.message, "error");
+    showMessage(
+      registerMessage,
+      error.message,
+      "error"
+    );
 
   } finally {
     button.disabled = false;
@@ -346,11 +457,21 @@ registerForm.addEventListener("submit", async function(event) {
   }
 });
 
+// Eight-digit email verification
 codeForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 
-  const token =
-    document.getElementById("verificationCode").value.trim();
+  const token = document.getElementById("verificationCode")
+    .value.trim();
+
+  if (!/^[0-9]{8}$/.test(token)) {
+    showMessage(
+      codeMessage,
+      "Please enter a valid eight-digit verification code.",
+      "error"
+    );
+    return;
+  }
 
   const button = document.getElementById("verifyButton");
 
@@ -374,6 +495,12 @@ codeForm.addEventListener("submit", async function(event) {
     if (!response.ok || !result.success) {
       throw new Error(
         result.error || "Email verification failed."
+      );
+    }
+
+    if (!result.access_token) {
+      throw new Error(
+        "Email verified, but the authentication token was not received."
       );
     }
 
@@ -402,14 +529,19 @@ codeForm.addEventListener("submit", async function(event) {
       "success"
     );
 
+    button.textContent = "Verified Successfully";
+
     setTimeout(function() {
       window.location.href = "/dashboard";
     }, 1500);
 
   } catch (error) {
-    showMessage(codeMessage, error.message, "error");
+    showMessage(
+      codeMessage,
+      error.message,
+      "error"
+    );
 
-  } finally {
     button.disabled = false;
     button.textContent = "Verify Email & Continue";
   }

@@ -28,9 +28,9 @@ export async function onRequest(context) {
         ? body.token.trim()
         : "";
 
-    if (!email || !/^\d{6}$/.test(token)) {
+    if (!email || !/^\d{8}$/.test(token)) {
       return Response.json(
-        { error: "Please provide your email address and six-digit verification code." },
+        { error: "Please provide your email address and eight-digit verification code." },
         { status: 400 }
       );
     }
