@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
-  if (!sessionId) {
+if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
     return Response.json(
       { authenticated: false },
       { status: 401 }
@@ -59,11 +59,22 @@ export async function onRequestGet({ request, env }) {
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,display_name,email,status`,
       {
-        headers: {
-          "apikey": supabaseSecret,
-          "Authorization": `Bearer ${supabaseSecret}`,
-          "Accept": "application/json"
-        }
+              headers: (() => {
+          const headers = {
+            "apikey": supabaseSecret,
+            "Accept": "application/json"
+          };
+
+          if (
+            !env.SUPABASE_SECRET_KEY &&
+            env.SUPABASE_SERVICE_ROLE_KEY
+          ) {
+            headers.Authorization =
+              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+          }
+
+          return headers;
+        })()
       }
     );
 
