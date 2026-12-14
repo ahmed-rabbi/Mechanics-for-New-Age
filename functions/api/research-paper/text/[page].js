@@ -65,9 +65,13 @@ export async function onRequestGet({ request, env, params }) {
 
     const n = Number(params.page);
 
-    if (!Number.isInteger(n) || n < 1) {
-      return new Response("Page not found", { status: 404 });
-    }
+   if (
+  !Number.isInteger(n) ||
+  n < 1 ||
+  n > Number(env.M4NA_RESEARCH_PAPER_001_PAGES || 30)
+) {
+  return new Response("Page not found", { status: 404 });
+}
 
     const cacheKey = "research-paper-001:en:v1";
     let paperData = await env.M4NA_SESSIONS.get(cacheKey);
