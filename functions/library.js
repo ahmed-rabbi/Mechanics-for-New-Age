@@ -156,17 +156,50 @@ header p { margin: 0; color: #e1e9d6; }
   margin: 0 0 12px;
 }
 
+.text-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  width: 100%;
+}
+
+.text-column {
+  min-width: 0;
+  padding: 15px;
+  background: #fbfcf9;
+  border: 1px solid #dce4d3;
+  border-radius: 8px;
+}
+
+.text-column h4 {
+  color: #344b2c;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #dce4d3;
+}
+
 .english-text,
 .translation-text {
   white-space: pre-wrap;
   line-height: 1.75;
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .translation-text {
-  margin-top: 18px;
-  padding-top: 15px;
-  border-top: 1px solid #dce4d3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.translation-column[hidden] {
+  display: none;
+}
+
+@media(max-width:600px) {
+  .text-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 .translation-heading {
@@ -423,9 +456,33 @@ footer {
       translation.className = "translation-text";
       translation.hidden = true;
 
-      textArea.appendChild(heading);
-      textArea.appendChild(english);
-      textArea.appendChild(translation);
+      const columns = document.createElement("div");
+columns.className = "text-columns";
+
+const englishColumn = document.createElement("div");
+englishColumn.className = "text-column";
+
+const englishHeading = document.createElement("h4");
+englishHeading.textContent = "Original English";
+
+englishColumn.appendChild(englishHeading);
+englishColumn.appendChild(english);
+
+const translationColumn = document.createElement("div");
+translationColumn.className = "text-column translation-column";
+translationColumn.hidden = true;
+
+const translationHeading = document.createElement("h4");
+translationHeading.textContent = "Translated Language";
+
+translationColumn.appendChild(translationHeading);
+translationColumn.appendChild(translation);
+
+columns.appendChild(englishColumn);
+columns.appendChild(translationColumn);
+
+textArea.appendChild(heading);
+textArea.appendChild(columns);
 
       slot.appendChild(imageArea);
       slot.appendChild(textArea);
@@ -436,36 +493,31 @@ footer {
   }
 
   function showTranslation(number) {
-    const slot = pageElements[number - 1];
-    if (!slot) return;
+  const slot = pageElements[number - 1];
+  if (!slot) return;
 
-    const translationBox = slot.querySelector(".translation-text");
+  const translationBox = slot.querySelector(".translation-text");
+  const translationColumn = slot.querySelector(".translation-column");
 
-    if (selectedLanguage === "en") {
-      translationBox.hidden = true;
-      translationBox.textContent = "";
-      return;
-    }
-
-    translationBox.hidden = false;
-
-    const key = number + ":" + selectedLanguage;
-
-    if (translations.has(key)) {
-      const heading = document.createElement("div");
-      heading.className = "translation-heading";
-      heading.textContent = "Translated text";
-      translationBox.replaceChildren(heading);
-      translationBox.appendChild(
-        document.createTextNode(translations.get(key))
-      );
-      return;
-    }
-
-    translationBox.textContent = "Preparing translation...";
-
-    translatePage(number, selectedLanguage);
+  if (selectedLanguage === "en") {
+    translationColumn.hidden = true;
+    translationBox.textContent = "";
+    return;
   }
+
+    translationColumn.hidden = false;
+  translationBox.hidden = false;
+
+  const key = number + ":" + selectedLanguage;
+  if (translations.has(key)) {
+    translationBox.textContent = translations.get(key);
+    return;
+  }
+
+  translationBox.textContent = "Preparing translation...";
+
+  translatePage(number, selectedLanguage);
+}
 
   async function translatePage(number, language) {
     const key = number + ":" + language;
