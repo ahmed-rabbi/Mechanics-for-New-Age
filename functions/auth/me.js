@@ -1,4 +1,6 @@
 export async function onRequestGet({ request, env }) {
+  const SESSION_TTL = 90 * 24 * 60 * 60;
+
   const cookieHeader = request.headers.get("Cookie") || "";
 
   const sessionCookie = cookieHeader
@@ -10,23 +12,34 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
-if (!/^[a-f0-9]{64}$/.test(sessionId)) {
+  const clearSessionCookie =
+    "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
+
+  function unauthenticated() {
+    return Response.json(
+      { authenticated: false },
+      {
+        status: 401,
+        headers: {
+          "Set-Cookie": clearSessionCookie,
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  }
+
+  if (!/^[a-f0-9]{64}$/.test(sessionId)) {
     return Response.json(
       { authenticated: false },
       { status: 401 }
     );
   }
 
-  // Accept either existing Supabase secret variable name.
   const supabaseSecret =
     env.SUPABASE_SECRET_KEY ||
     env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (
-    !env.M4NA_SESSIONS ||
-    !env.SUPABASE_URL ||
-    !supabaseSecret
-  ) {
+  if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseSecret) {
     return Response.json(
       { error: "M4NA authentication is not configured." },
       { status: 503 }
@@ -34,49 +47,43 @@ if (!/^[a-f0-9]{64}$/.test(sessionId)) {
   }
 
   try {
+    // 1. Retrieve existing session.
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
     );
 
     if (!sessionData) {
-      return Response.json(
-        { authenticated: false },
-        { status: 401 }
-      );
+      return unauthenticated();
     }
 
     const session = JSON.parse(sessionData);
     const userId = session.user?.id;
 
-    if (!userId) {
-      throw new Error("Invalid session data.");
+    if (!userId || !session.user?.wordpress_user_id) {
+      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+      return unauthenticated();
     }
 
+    // 2. Verify central membership remains active.
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    const profileResponse = await fetch(
-      `${supabaseUrl}/rest/v1/m4na_member_profiles` +
-      `?user_id=eq.${encodeURIComponent(userId)}` +
-      `&select=user_id,display_name,email,status`,
-      {
-              headers: (() => {
-          const headers = {
-            "apikey": supabaseSecret,
-            "Accept": "application/json"
-          };
+    const profileUrl =
+      supabaseUrl +
+      "/rest/v1/m4na_member_profiles" +
+      "?user_id=eq." +
+      encodeURIComponent(userId) +
+      "&select=user_id,wordpress_user_id,display_name,email,status";
 
-          if (
-            !env.SUPABASE_SECRET_KEY &&
-            env.SUPABASE_SERVICE_ROLE_KEY
-          ) {
-            headers.Authorization =
-              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
-          }
+    const headers = {
+      "apikey": supabaseSecret,
+      "Accept": "application/json"
+    };
 
-          return headers;
-        })()
-      }
-    );
+    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
+      headers.Authorization = "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+    }
+
+    const profileResponse = await fetch(profileUrl, { headers });
 
     if (!profileResponse.ok) {
       console.error(
@@ -87,31 +94,49 @@ if (!/^[a-f0-9]{64}$/.test(sessionId)) {
 
       return Response.json(
         { error: "Unable to verify member status." },
-        { status: 503 }
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" }
+        }
       );
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
-    if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete(
-        "session:" + sessionId
-      );
-
-      return Response.json(
-        { authenticated: false },
-        {
-          status: 401,
-          headers: {
-            "Set-Cookie":
-              "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
-            "Cache-Control": "no-store"
-          }
-        }
-      );
+    if (
+      !profile ||
+      profile.status !== "active" ||
+      String(profile.wordpress_user_id) !==
+        String(session.user.wordpress_user_id)
+    ) {
+      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+      return unauthenticated();
     }
 
+    // 3. Renew the 90-day session after successful verification.
+    const now = Date.now();
+
+    const refreshedSession = {
+      user: {
+        id: profile.user_id,
+        wordpress_user_id: profile.wordpress_user_id,
+        name: profile.display_name || "",
+        email: profile.email || ""
+      },
+      createdAt: session.createdAt || now,
+      lastRenewedAt: now
+    };
+
+    await env.M4NA_SESSIONS.put(
+      "session:" + sessionId,
+      JSON.stringify(refreshedSession),
+      {
+        expirationTtl: SESSION_TTL
+      }
+    );
+
+    // 4. Refresh the browser cookie.
     return Response.json(
       {
         authenticated: true,
@@ -123,6 +148,9 @@ if (!/^[a-f0-9]{64}$/.test(sessionId)) {
       },
       {
         headers: {
+          "Set-Cookie":
+            "m4na_session=" + sessionId +
+            "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_TTL,
           "Cache-Control": "no-store"
         }
       }
@@ -136,7 +164,10 @@ if (!/^[a-f0-9]{64}$/.test(sessionId)) {
         authenticated: false,
         error: "Session verification failed."
       },
-      { status: 500 }
+      {
+        status: 500,
+        headers: { "Cache-Control": "no-store" }
+      }
     );
   }
 }
