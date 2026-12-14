@@ -322,11 +322,7 @@ button:disabled {
 
     <div id="codeMessage" class="message"></div>
 
-    <p class="note">
-      You can also verify your email by clicking the
-      confirmation link sent to your inbox.
-    </p>
-
+    
   </section>
 
   <div class="login">
@@ -415,11 +411,10 @@ registerForm.addEventListener("submit", async function(event) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        display_name: email,
-        email: email,
-        password: password
-      })
+     body: JSON.stringify({
+  email: email,
+  password: password
+})
     });
 
     const result = await response.json();
