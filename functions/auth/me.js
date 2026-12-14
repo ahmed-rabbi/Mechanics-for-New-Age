@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
-if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+if (!/^[a-f0-9]{64}$/.test(sessionId)) {
     return Response.json(
       { authenticated: false },
       { status: 401 }
