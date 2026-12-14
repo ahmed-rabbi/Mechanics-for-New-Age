@@ -33,13 +33,20 @@ export async function onRequest({ request, env }) {
     return redirectToLogin();
   }
 
+  const supabaseSecret =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY;
+
   if (
     !env.M4NA_SESSIONS ||
     !env.SUPABASE_URL ||
-    !env.SUPABASE_SECRET_KEY
+    !supabaseSecret
   ) {
     return new Response("M4NA authentication service is unavailable.", {
-      status: 503
+      status: 503,
+      headers: {
+        "Cache-Control": "no-store"
+      }
     });
   }
 
@@ -70,14 +77,27 @@ export async function onRequest({ request, env }) {
   "?user_id=eq." + encodeURIComponent(user.id) +
   "&select=user_id,display_name,email,status";
 
-const profileResponse = await fetch(
-  profileUrl,
-  {
-    headers: {
-      "apikey": env.SUPABASE_SECRET_KEY
-    }
-  }
-);
+    const profileResponse = await fetch(
+      profileUrl,
+      {
+        headers: (() => {
+          const headers = {
+            "apikey": supabaseSecret,
+            "Accept": "application/json"
+          };
+
+          if (
+            !env.SUPABASE_SECRET_KEY &&
+            env.SUPABASE_SERVICE_ROLE_KEY
+          ) {
+            headers.Authorization =
+              "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+          }
+
+          return headers;
+        })()
+      }
+    );
     if (!profileResponse.ok) {
       console.error(
         "M4NA dashboard profile check failed:",
