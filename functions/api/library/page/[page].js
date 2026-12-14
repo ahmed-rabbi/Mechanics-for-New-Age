@@ -9,12 +9,12 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   try {
-    // 1. Check required configuration.
-    if (
-      !env.M4NA_SESSIONS ||
-      !env.SUPABASE_URL ||
-      !env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
+    // 1. Check configuration.
+    const supabaseKey =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
       return Response.json(
         { error: "Library service is not configured." },
         { status: 503 }
@@ -32,7 +32,7 @@ export async function onRequestGet({ request, env, params }) {
       return new Response("Page not found.", { status: 404 });
     }
 
-    // 3. Read the existing M4NA session cookie.
+    // 3. Read M4NA session cookie.
     const cookieHeader = request.headers.get("Cookie") || "";
 
     const sessionCookie = cookieHeader
@@ -44,11 +44,11 @@ export async function onRequestGet({ request, env, params }) {
       ? sessionCookie.substring("m4na_session=".length)
       : "";
 
-    if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+    if (!/^[a-f0-9]{64}$/.test(sessionId)) {
       return unauthorized();
     }
 
-    // 4. Verify the session in Cloudflare KV.
+    // 4. Verify session in Cloudflare KV.
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
     );
@@ -64,25 +64,43 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // 5. Verify current member status in Supabase.
+    // 5. Prepare Supabase headers.
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
+    const supabaseHeaders = {
+      "apikey": supabaseKey
+    };
+
+    // Legacy service-role JWT compatibility.
+    if (
+      !env.SUPABASE_SECRET_KEY &&
+      supabaseKey.startsWith("eyJ")
+    ) {
+      supabaseHeaders["Authorization"] = `Bearer ${supabaseKey}`;
+    }
+
+    // 6. Verify current M4NA membership.
     const profileResponse = await fetch(
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,status`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+        headers: supabaseHeaders
       }
     );
 
     if (!profileResponse.ok) {
+      console.error(
+        "Membership verification failed:",
+        profileResponse.status
+      );
+
       return Response.json(
         { error: "Unable to verify membership." },
-        { status: 503 }
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" }
+        }
       );
     }
 
@@ -94,8 +112,9 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // 6. Retrieve the requested page from the PRIVATE bucket.
-    const fileName = `page-${String(pageNumber).padStart(3, "0")}.jpg`;
+    // 7. Retrieve requested page from PRIVATE storage.
+    const fileName =
+      `page-${String(pageNumber).padStart(3, "0")}.jpg`;
 
     const storagePath =
       `classical-mechanics-m4na/${fileName}`;
@@ -108,15 +127,15 @@ export async function onRequestGet({ request, env, params }) {
     const imageResponse = await fetch(
       `${supabaseUrl}/storage/v1/object/m4na-digital-library/${encodedPath}`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+        headers: supabaseHeaders
       }
     );
 
     if (!imageResponse.ok) {
-      console.error("Book page retrieval failed:", imageResponse.status);
+      console.error(
+        "Book page retrieval failed:",
+        imageResponse.status
+      );
 
       return new Response("Book page unavailable.", {
         status: 404,
@@ -124,7 +143,7 @@ export async function onRequestGet({ request, env, params }) {
       });
     }
 
-    // 7. Return the image without exposing Supabase credentials.
+    // 8. Return image without exposing Supabase credentials.
     return new Response(imageResponse.body, {
       status: 200,
       headers: {
