@@ -461,7 +461,7 @@ export async function onRequest(context) {
       wordpressUserId
     );
 
-        if (!member) {
+    if (!member) {
       member = await findProfile("email", email);
     }
 
