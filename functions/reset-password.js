@@ -338,7 +338,7 @@ document.querySelectorAll(".toggle-password").forEach(function(toggle) {
 
 });
 
-// METHOD 1: Existing email-link recovery
+// METHOD 1: Email-link recovery
 
 async function initializeRecovery() {
 
@@ -373,47 +373,6 @@ async function initializeRecovery() {
     if (accessToken && tokenType === "recovery") {
 
       recoveryToken = accessToken;
-
-      cleanAddress();
-
-      showPasswordPanel();
-
-      showMessage(
-        "Recovery link verified. Enter your new password."
-      );
-
-      return;
-    }
-
-    const pkceCode = queryParams.get("code");
-
-    if (pkceCode) {
-
-      const response = await fetch(
-        supabaseUrl + "/auth/v1/token?grant_type=pkce",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": supabaseKey
-          },
-          body: JSON.stringify({
-            auth_code: pkceCode
-          })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.access_token) {
-
-        throw new Error(
-          "Recovery link is invalid or expired."
-        );
-
-      }
-
-      recoveryToken = result.access_token;
 
       cleanAddress();
 
