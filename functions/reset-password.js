@@ -11,7 +11,9 @@ export async function onRequestGet({ env }) {
 <title>Reset Password | M4NA</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -27,16 +29,16 @@ body {
 
 .card {
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   background: #fff;
-  padding: 32px;
+  padding: 30px;
   border-radius: 14px;
   box-shadow: 0 8px 30px rgba(38,50,27,.08);
 }
 
 .brand {
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: 2px;
   color: #71834b;
   font-weight: bold;
@@ -48,8 +50,9 @@ h1 {
   margin: 14px 0;
 }
 
-h3 {
-  margin-top: 22px;
+h2 {
+  font-size: 18px;
+  margin-top: 24px;
 }
 
 p {
@@ -58,10 +61,19 @@ p {
   line-height: 1.6;
 }
 
+.section {
+  background: #f8faf4;
+  border: 1px solid #e1e8d7;
+  border-radius: 10px;
+  padding: 17px;
+  margin-top: 18px;
+}
+
 label {
   display: block;
-  margin: 18px 0 7px;
+  margin: 15px 0 7px;
   font-weight: bold;
+  font-size: 14px;
 }
 
 input {
@@ -97,13 +109,13 @@ input {
 
 .action {
   width: 100%;
-  margin-top: 18px;
+  margin-top: 15px;
   padding: 14px;
   border: 0;
   border-radius: 7px;
   background: #b2cb70;
   color: #26321b;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: bold;
   cursor: pointer;
 }
@@ -113,7 +125,7 @@ input {
   cursor: wait;
 }
 
-.panel {
+#passwordPanel {
   display: none;
 }
 
@@ -122,6 +134,15 @@ input {
   font-size: 14px;
   text-align: center;
   overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.note {
+  background: #f5f7f0;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .back {
@@ -131,12 +152,10 @@ input {
   color: #536b32;
 }
 
-.note {
-  background: #f5f7f0;
-  padding: 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.5;
+@media (max-width: 480px) {
+  .card {
+    padding: 22px;
+  }
 }
 </style>
 </head>
@@ -150,16 +169,16 @@ input {
   <h1>Reset Your Password</h1>
 
   <p>
-    Recover your M4NA account using an email link
-    or an eight-digit verification code.
+    Recover your M4NA account using either an email
+    link or a verification code.
   </p>
 
-  <div id="codePanel" class="panel">
+  <div class="section" id="codePanel">
 
-    <h3>Recover with Email Code</h3>
+    <h2>Option 1: Verification Code</h2>
 
     <p>
-      Enter your registered email address and request
+      Enter your registered email address to request
       a recovery email.
     </p>
 
@@ -180,39 +199,51 @@ input {
         class="action"
         type="submit"
       >
-        Send Verification Code
-      </button>
-
-      <label for="otp">Eight-Digit Verification Code</label>
-
-      <input
-        id="otp"
-        type="text"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        maxlength="8"
-        pattern="[0-9]{8}"
-        placeholder="Enter 8-digit code"
-        required
-        disabled
-      >
-
-      <button
-        id="verifyButton"
-        class="action"
-        type="button"
-        disabled
-      >
-        Verify Code
+        Send Recovery Email
       </button>
 
     </form>
 
+    <label for="otp">Verification Code</label>
+
+    <input
+      id="otp"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="8"
+      placeholder="Enter your email code"
+    >
+
+    <button
+      id="verifyButton"
+      class="action"
+      type="button"
+    >
+      Verify Code
+    </button>
+
+    <p style="font-size:12px;">
+      Enter the code received in your latest recovery email.
+    </p>
+
   </div>
 
-  <div id="passwordPanel" class="panel">
+  <div class="section">
 
-    <h3>Choose Your New Password</h3>
+    <h2>Option 2: Email Recovery Link</h2>
+
+    <p>
+      Request a recovery email above, then click
+      <strong>Reset My Password</strong> in that email.
+      Your recovery link will be verified automatically.
+    </p>
+
+  </div>
+
+  <div class="section" id="passwordPanel">
+
+    <h2>Choose Your New Password</h2>
 
     <div class="note">
       Minimum 8 characters, including uppercase,
@@ -276,7 +307,7 @@ input {
   </div>
 
   <div id="message" role="status">
-    Checking your recovery request...
+    You can request a recovery email or use your email recovery link.
   </div>
 
   <a class="back" href="/login">Return to Sign In</a>
@@ -288,9 +319,6 @@ input {
 const supabaseUrl = ${supabaseUrl};
 const supabaseKey = ${supabaseKey};
 
-const codePanel = document.getElementById("codePanel");
-const passwordPanel = document.getElementById("passwordPanel");
-
 const codeForm = document.getElementById("codeForm");
 const resetForm = document.getElementById("resetForm");
 
@@ -301,6 +329,7 @@ const sendButton = document.getElementById("sendButton");
 const verifyButton = document.getElementById("verifyButton");
 const submitButton = document.getElementById("submitButton");
 
+const passwordPanel = document.getElementById("passwordPanel");
 const message = document.getElementById("message");
 
 let recoveryToken = null;
@@ -309,14 +338,12 @@ function showMessage(text) {
   message.textContent = text;
 }
 
-function showCodePanel() {
-  codePanel.style.display = "block";
-  passwordPanel.style.display = "none";
-}
-
 function showPasswordPanel() {
-  codePanel.style.display = "none";
   passwordPanel.style.display = "block";
+  passwordPanel.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
 }
 
 function cleanAddress() {
@@ -338,70 +365,56 @@ document.querySelectorAll(".toggle-password").forEach(function(toggle) {
 
 });
 
-// METHOD 1: Email-link recovery
+// EMAIL LINK RECOVERY
 
 async function initializeRecovery() {
 
-  try {
+  const hashParams = new URLSearchParams(
+    window.location.hash.substring(1)
+  );
 
-    const hashParams = new URLSearchParams(
-      window.location.hash.substring(1)
-    );
+  const queryParams = new URLSearchParams(
+    window.location.search
+  );
 
-    const queryParams = new URLSearchParams(
-      window.location.search
-    );
+  const recoveryError =
+    hashParams.get("error_description") ||
+    queryParams.get("error_description");
 
-    const recoveryError =
-      hashParams.get("error_description") ||
-      queryParams.get("error_description");
-
-    if (recoveryError) {
-
-      showCodePanel();
-
-      showMessage(
-        "Recovery link invalid or expired. You can request a new recovery email."
-      );
-
-      return;
-    }
-
-    const accessToken = hashParams.get("access_token");
-    const tokenType = hashParams.get("type");
-
-    if (accessToken && tokenType === "recovery") {
-
-      recoveryToken = accessToken;
-
-      cleanAddress();
-
-      showPasswordPanel();
-
-      showMessage(
-        "Recovery link verified. Enter your new password."
-      );
-
-      return;
-    }
-
-    showCodePanel();
+  if (recoveryError) {
 
     showMessage(
-      "Enter your registered email to request a recovery code."
+      "Your recovery link is invalid or expired. Request a new recovery email or use the verification code."
     );
 
-  } catch (error) {
-
-    showCodePanel();
-
-    showMessage(error.message);
-
+    return;
   }
+
+  const accessToken = hashParams.get("access_token");
+  const tokenType = hashParams.get("type");
+
+  if (accessToken && tokenType === "recovery") {
+
+    recoveryToken = accessToken;
+
+    cleanAddress();
+
+    showPasswordPanel();
+
+    showMessage(
+      "Your email recovery link has been verified. You can now create a new password."
+    );
+
+    return;
+  }
+
+  showMessage(
+    "Choose either recovery method above. Your verification code field is available whenever you need it."
+  );
 
 }
 
-// METHOD 2: Request a fresh recovery email
+// REQUEST RECOVERY EMAIL
 
 codeForm.addEventListener("submit", async function(event) {
 
@@ -417,9 +430,6 @@ codeForm.addEventListener("submit", async function(event) {
   sendButton.disabled = true;
 
   showMessage("Requesting your recovery email...");
-
-  otpInput.disabled = true;
-  verifyButton.disabled = true;
 
   try {
 
@@ -447,11 +457,8 @@ codeForm.addEventListener("submit", async function(event) {
 
     }
 
-    otpInput.disabled = false;
-    verifyButton.disabled = false;
-
     showMessage(
-      "If an account exists for this email, a recovery email has been requested. Check your inbox and enter its newest eight-digit code."
+      "If an account exists for this email, a recovery email has been requested. Check your inbox for the recovery link or verification code."
     );
 
   } catch (error) {
@@ -466,7 +473,7 @@ codeForm.addEventListener("submit", async function(event) {
 
 });
 
-// Verify the eight-digit recovery code
+// VERIFY RECOVERY CODE
 
 verifyButton.addEventListener("click", async function() {
 
@@ -474,14 +481,16 @@ verifyButton.addEventListener("click", async function() {
   const otp = otpInput.value.trim();
 
   if (!email) {
-    showMessage("Please enter your registered email.");
+
+    showMessage("Please enter your registered email first.");
+
     return;
   }
 
-  if (!/^\\d{8}$/.test(otp)) {
+  if (!/^\\d{6,8}$/.test(otp)) {
 
     showMessage(
-      "Please enter the complete eight-digit verification code."
+      "Please enter the complete verification code from your recovery email."
     );
 
     return;
@@ -516,7 +525,8 @@ verifyButton.addEventListener("click", async function() {
       throw new Error(
         result.msg ||
         result.message ||
-        "Verification failed. Check the newest email and code."
+        result.error_description ||
+        "Verification failed. Check your newest recovery email and try again."
       );
 
     }
@@ -526,7 +536,7 @@ verifyButton.addEventListener("click", async function() {
     showPasswordPanel();
 
     showMessage(
-      "Email code verified successfully. Enter your new password."
+      "Your email verification code has been accepted. You can now create a new password."
     );
 
   } catch (error) {
@@ -541,7 +551,7 @@ verifyButton.addEventListener("click", async function() {
 
 });
 
-// Update password after either verification method
+// UPDATE PASSWORD
 
 resetForm.addEventListener("submit", async function(event) {
 
@@ -556,7 +566,7 @@ resetForm.addEventListener("submit", async function(event) {
   if (!recoveryToken) {
 
     showMessage(
-      "Please verify your recovery request first."
+      "Please verify your recovery link or verification code first."
     );
 
     return;
