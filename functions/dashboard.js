@@ -80,10 +80,11 @@ const profileResponse = await fetch(
   profileUrl,
   {
     headers: {
-      "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-      "Authorization":
-        "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
-    }
+  "apikey": supabaseSecretKey,
+  ...(env.SUPABASE_SECRET_KEY
+    ? {}
+    : { "Authorization": "Bearer " + supabaseSecretKey })
+}
   }
 );
 
