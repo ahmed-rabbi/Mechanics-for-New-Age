@@ -10,21 +10,30 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
+  const noCache = {
+    "Cache-Control": "no-store"
+  };
+
   if (!sessionId) {
     return Response.json(
       { authenticated: false },
-      { status: 401 }
+      { status: 401, headers: noCache }
     );
   }
+
+  // Support new Supabase Secret Key and legacy Service Role Key.
+  const secretKey = env.SUPABASE_SECRET_KEY || "";
+  const legacyKey = env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const apiKey = secretKey || legacyKey;
 
   if (
     !env.M4NA_SESSIONS ||
     !env.SUPABASE_URL ||
-    !env.SUPABASE_SERVICE_ROLE_KEY
+    !apiKey
   ) {
     return Response.json(
       { error: "M4NA authentication is not configured." },
-      { status: 503 }
+      { status: 503, headers: noCache }
     );
   }
 
@@ -36,7 +45,7 @@ export async function onRequestGet({ request, env }) {
     if (!sessionData) {
       return Response.json(
         { authenticated: false },
-        { status: 401 }
+        { status: 401, headers: noCache }
       );
     }
 
@@ -49,16 +58,25 @@ export async function onRequestGet({ request, env }) {
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // Recheck the member's current status in Supabase.
+    // Prepare Supabase authentication headers.
+    const headers = {
+      "apikey": apiKey
+    };
+
+    // Legacy JWT-based keys require Authorization.
+    // New sb_secret keys must NOT be sent as Bearer tokens.
+    if (!secretKey && legacyKey) {
+      headers["Authorization"] = `Bearer ${legacyKey}`;
+    }
+
+    // Verify the member's current status.
     const profileResponse = await fetch(
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,display_name,email,status`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+        method: "GET",
+        headers
       }
     );
 
@@ -70,14 +88,14 @@ export async function onRequestGet({ request, env }) {
 
       return Response.json(
         { error: "Unable to verify member status." },
-        { status: 503 }
+        { status: 503, headers: noCache }
       );
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
-    // Invalidate sessions for suspended, banned, or removed members.
+    // Reject suspended, banned, or removed members.
     if (!profile || profile.status !== "active") {
       await env.M4NA_SESSIONS.delete(
         "session:" + sessionId
@@ -88,9 +106,9 @@ export async function onRequestGet({ request, env }) {
         {
           status: 401,
           headers: {
+            ...noCache,
             "Set-Cookie":
-              "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
-            "Cache-Control": "no-store"
+              "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
           }
         }
       );
@@ -106,9 +124,7 @@ export async function onRequestGet({ request, env }) {
         }
       },
       {
-        headers: {
-          "Cache-Control": "no-store"
-        }
+        headers: noCache
       }
     );
 
@@ -116,8 +132,14 @@ export async function onRequestGet({ request, env }) {
     console.error("M4NA session lookup error:", error);
 
     return Response.json(
-      { authenticated: false, error: "Session verification failed." },
-      { status: 500 }
+      {
+        authenticated: false,
+        error: "Session verification failed."
+      },
+      {
+        status: 500,
+        headers: noCache
+      }
     );
   }
 }
