@@ -276,6 +276,20 @@ let translationNumber=0;
 const pageCache={};
 const translationCache={};
 
+function redirectToWordPressLogin(){
+
+ const returnTo =
+  window.location.pathname +
+  window.location.search +
+  window.location.hash;
+
+ const loginUrl =
+  '/auth/login?return_to=' +
+  encodeURIComponent(returnTo);
+
+ window.location.replace(loginUrl);
+}
+
 function makePage(data,n){
 
 const card=document.createElement('article');
@@ -340,7 +354,11 @@ const response=await fetch(
 );
 
 if(response.status===401){
- throw new Error('Please sign in with your M4NA WordPress account.');
+
+ redirectToWordPressLogin();
+
+ throw new Error('Redirecting to M4NA WordPress login...');
+
 }
 
 if(response.status===503){
