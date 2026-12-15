@@ -1,3 +1,4 @@
+```javascript
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -9,30 +10,50 @@ export async function onRequest(context) {
 
   function errorResponse(message, status = 400) {
     return new Response(message, {
-      status: status,
+      status,
       headers: {
         "Set-Cookie": clearStateCookie,
         "Cache-Control": "no-store"
       }
     });
   }
+
   try {
- const missingSettings = [];
+    const missingSettings = [];
 
-if (!env.MINIORANGE_CLIENT_ID) missingSettings.push("MINIORANGE_CLIENT_ID");
-if (!env.MINIORANGE_CLIENT_SECRET) missingSettings.push("MINIORANGE_CLIENT_SECRET");
-if (!env.M4NA_SESSIONS) missingSettings.push("M4NA_SESSIONS");
-if (!env.SUPABASE_URL) missingSettings.push("SUPABASE_URL");
-if (!env.SUPABASE_SERVICE_ROLE_KEY) missingSettings.push("SUPABASE_SERVICE_ROLE_KEY");
+    if (!env.MINIORANGE_CLIENT_ID)
+      missingSettings.push("MINIORANGE_CLIENT_ID");
 
-if (missingSettings.length > 0) {
-  console.error("M4NA missing configuration:", missingSettings);
+    if (!env.MINIORANGE_CLIENT_SECRET)
+      missingSettings.push("MINIORANGE_CLIENT_SECRET");
 
-  return errorResponse(
-    "M4NA configuration is missing: " + missingSettings.join(", "),
-    503
-  );
-}
+    if (!env.M4NA_SESSIONS)
+      missingSettings.push("M4NA_SESSIONS");
+
+    if (!env.SUPABASE_URL)
+      missingSettings.push("SUPABASE_URL");
+
+    // Support new Supabase Secret Key and legacy Service Role Key.
+    const supabaseKey =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      "";
+
+    if (!supabaseKey)
+      missingSettings.push("SUPABASE_SECRET_KEY");
+
+    if (missingSettings.length > 0) {
+      console.error(
+        "M4NA missing configuration:",
+        missingSettings
+      );
+
+      return errorResponse(
+        "M4NA configuration is missing: " +
+        missingSettings.join(", "),
+        503
+      );
+    }
 
     const url = new URL(request.url);
 
@@ -44,7 +65,9 @@ if (missingSettings.length > 0) {
     const stateCookie = cookies
       .split(";")
       .map(value => value.trim())
-      .find(value => value.startsWith("m4na_oauth_state="));
+      .find(value =>
+        value.startsWith("m4na_oauth_state=")
+      );
 
     const savedState = stateCookie
       ? stateCookie.substring("m4na_oauth_state=".length)
@@ -90,7 +113,7 @@ if (missingSettings.length > 0) {
         },
         body: new URLSearchParams({
           grant_type: "authorization_code",
-          code: code,
+          code,
           client_id: env.MINIORANGE_CLIENT_ID,
           client_secret: env.MINIORANGE_CLIENT_SECRET,
           redirect_uri: redirectUri
@@ -99,6 +122,12 @@ if (missingSettings.length > 0) {
     );
 
     if (!tokenResponse.ok) {
+      console.error(
+        "WordPress token exchange failed:",
+        tokenResponse.status,
+        await tokenResponse.text()
+      );
+
       return errorResponse(
         "WordPress token verification failed.",
         502
@@ -122,7 +151,8 @@ if (missingSettings.length > 0) {
       wordpressUrl + "/wp-json/moserver/resource",
       {
         headers: {
-          "Authorization": "Bearer " + tokenData.access_token,
+          "Authorization":
+            "Bearer " + tokenData.access_token,
           "Accept": "application/json"
         }
       }
@@ -153,7 +183,7 @@ if (missingSettings.length > 0) {
     }
 
     // -----------------------------------------
-    // 3. FIND THE CENTRAL M4NA MEMBER PROFILE
+    // 3. FIND CENTRAL M4NA MEMBER PROFILE
     // -----------------------------------------
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
@@ -165,15 +195,23 @@ if (missingSettings.length > 0) {
       encodeURIComponent(String(wordpressUserId)) +
       "&select=user_id,wordpress_user_id,display_name,email,status";
 
+    // New sb_secret keys use apikey only.
+    // Legacy JWT service-role keys also use Bearer authorization.
+    const supabaseHeaders = {
+      "apikey": supabaseKey,
+      "Accept": "application/json"
+    };
+
+    if (!env.SUPABASE_SECRET_KEY) {
+      supabaseHeaders["Authorization"] =
+        "Bearer " + supabaseKey;
+    }
+
     const centralProfileResponse = await fetch(
       profileUrl,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization":
-            "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
-          "Accept": "application/json"
-        }
+        method: "GET",
+        headers: supabaseHeaders
       }
     );
 
@@ -207,7 +245,7 @@ if (missingSettings.length > 0) {
 
     if (
       !member.user_id ||
-      member.wordpress_user_id !== wordpressUserId
+      Number(member.wordpress_user_id) !== wordpressUserId
     ) {
       return errorResponse(
         "Your central M4NA identity is incomplete.",
@@ -297,3 +335,4 @@ if (missingSettings.length > 0) {
     );
   }
 }
+```
