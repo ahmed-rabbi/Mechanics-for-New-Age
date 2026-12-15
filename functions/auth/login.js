@@ -18,27 +18,42 @@ export async function onRequest(context) {
     });
   }
 
-  const redirectUri =
-    requestUrl.origin + "/auth/callback";
+  const redirectUri = requestUrl.origin + "/auth/callback";
 
   if (!clientId || !clientSecret) {
     return new Response(
-      "Login configuration is incomplete. Please contact the administrator.",
+      "Login configuration is incomplete.",
       { status: 503 }
     );
   }
 
-  // Generate a secure random state value.
+  // Accept only a safe, same-site return path.
+  const requestedReturn = requestUrl.searchParams.get("return_to") || "/";
+
+  let returnTo = "/";
+
+  try {
+    const parsed = new URL(requestedReturn, requestUrl.origin);
+
+    if (
+      parsed.origin === requestUrl.origin &&
+      requestedReturn.startsWith("/") &&
+      !requestedReturn.startsWith("//") &&
+      !requestedReturn.includes("\\")
+    ) {
+      returnTo = parsed.pathname + parsed.search + parsed.hash;
+    }
+  } catch {
+    returnTo = "/";
+  }
+
   const randomBytes = new Uint8Array(32);
   crypto.getRandomValues(randomBytes);
 
   const state = Array.from(randomBytes)
-    .map(function (byte) {
-      return byte.toString(16).padStart(2, "0");
-    })
+    .map(byte => byte.toString(16).padStart(2, "0"))
     .join("");
 
-  // Build the WordPress authorization URL.
   const authorizationUrl = new URL(
     "/wp-json/moserver/authorize",
     wordpressUrl
@@ -49,20 +64,29 @@ export async function onRequest(context) {
     client_id: clientId,
     redirect_uri: redirectUri,
     scope: "profile email",
-    state: state
+    state
   }).toString();
 
-  // Save state securely for callback verification.
-  const cookieValue =
+  const headers = new Headers();
+
+  headers.set("Location", authorizationUrl.toString());
+
+  headers.append(
+    "Set-Cookie",
     "m4na_oauth_state=" + state +
-    "; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600";
+    "; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600"
+  );
+
+  headers.append(
+    "Set-Cookie",
+    "m4na_oauth_return=" + encodeURIComponent(returnTo) +
+    "; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600"
+  );
+
+  headers.set("Cache-Control", "no-store");
 
   return new Response(null, {
     status: 302,
-    headers: {
-      "Location": authorizationUrl.toString(),
-      "Set-Cookie": cookieValue,
-      "Cache-Control": "no-store"
-    }
+    headers
   });
 }
