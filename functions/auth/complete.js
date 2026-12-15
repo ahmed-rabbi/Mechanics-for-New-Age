@@ -8,10 +8,15 @@ export async function onRequest(context) {
     );
   }
 
+  const secretKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    "";
+
   if (
     !env.SUPABASE_URL ||
     !env.SUPABASE_PUBLISHABLE_KEY ||
-    !env.SUPABASE_SERVICE_ROLE_KEY ||
+    !secretKey ||
     !env.M4NA_SESSIONS
   ) {
     return Response.json(
@@ -37,13 +42,13 @@ export async function onRequest(context) {
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // 1. Verify the Supabase access token.
+    // 1. Verify the Supabase user access token.
     const authResponse = await fetch(
       `${supabaseUrl}/auth/v1/user`,
       {
         headers: {
-          "apikey": env.SUPABASE_PUBLISHABLE_KEY,
-          "Authorization": `Bearer ${accessToken}`
+          apikey: env.SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`
         }
       }
     );
@@ -75,18 +80,20 @@ export async function onRequest(context) {
       );
     }
 
-    // 3. Prepare the profile lookup.
+    // 3. Prepare privileged database headers.
+    const serviceHeaders = {
+      apikey: secretKey,
+      ...(env.SUPABASE_SECRET_KEY
+        ? {}
+        : { Authorization: `Bearer ${secretKey}` })
+    };
+
     const profileUrl =
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,display_name,email,status`;
 
-    const serviceHeaders = {
-      "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-      "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-    };
-
-    // 4. Retrieve the existing member profile.
+    // 4. Retrieve existing member profile.
     let profileResponse = await fetch(profileUrl, {
       headers: serviceHeaders
     });
@@ -106,7 +113,7 @@ export async function onRequest(context) {
     let profiles = await profileResponse.json();
     let profile = profiles[0] || null;
 
-    // 5. Automatically create a profile if it does not exist.
+    // 5. Create a profile if it does not exist.
     if (!profile) {
       const metadata = authUser.user_metadata || {};
 
@@ -123,11 +130,11 @@ export async function onRequest(context) {
           headers: {
             ...serviceHeaders,
             "Content-Type": "application/json",
-            "Prefer": "resolution=ignore-duplicates,return=representation"
+            Prefer: "resolution=ignore-duplicates,return=representation"
           },
           body: JSON.stringify({
             user_id: userId,
-            email: email,
+            email,
             display_name: displayName,
             status: "active"
           })
@@ -142,7 +149,6 @@ export async function onRequest(context) {
       }
 
       // 6. Retrieve the profile again.
-      // This also handles a simultaneous profile creation request.
       profileResponse = await fetch(profileUrl, {
         headers: serviceHeaders
       });
@@ -172,11 +178,11 @@ export async function onRequest(context) {
       }
     }
 
-    // 7. Preserve existing account moderation.
+    // 7. Preserve account moderation.
     if (profile.status !== "active") {
       return Response.json(
         {
-          error: "Your M4NA account is currently suspended or banned. Please contact the administrator."
+          error: "Your M4NA account is suspended or banned. Please contact the administrator."
         },
         { status: 403 }
       );
@@ -189,14 +195,12 @@ export async function onRequest(context) {
 
     if (!displayName) {
       return Response.json(
-        {
-          error: "Your M4NA display name is missing. Please contact the administrator."
-        },
+        { error: "Your M4NA display name is missing." },
         { status: 403 }
       );
     }
 
-    // 8. Generate a secure random session identifier.
+    // 8. Generate a secure session identifier.
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
 
