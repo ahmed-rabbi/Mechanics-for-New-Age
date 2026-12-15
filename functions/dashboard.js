@@ -33,11 +33,17 @@ export async function onRequest({ request, env }) {
     return redirectToLogin();
   }
 
-  if (
-    !env.M4NA_SESSIONS ||
-    !env.SUPABASE_URL ||
-    !env.SUPABASE_SERVICE_ROLE_KEY
-  ) {
+ const supabaseSecretKey =
+  env.SUPABASE_SECRET_KEY ||
+  env.SUPABASE_SERVICE_ROLE_KEY ||
+  "";
+
+if (
+  !env.M4NA_SESSIONS ||
+  !env.SUPABASE_URL ||
+  !env.SUPABASE_PUBLISHABLE_KEY ||
+  !supabaseSecretKey
+) {
     return new Response("M4NA authentication service is unavailable.", {
       status: 503
     });
