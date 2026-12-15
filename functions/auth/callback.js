@@ -14,6 +14,9 @@ export async function onRequest(context) {
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
+  const clearReturnCookie =
+    "m4na_oauth_return=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
+
   function errorResponse(message, status = 400) {
     return new Response(message, {
       status,
@@ -43,6 +46,41 @@ export async function onRequest(context) {
     return difference === 0;
   }
 
+  function getCookie(name) {
+    const cookies = request.headers.get("Cookie") || "";
+
+    const item = cookies
+      .split(";")
+      .map(value => value.trim())
+      .find(value => value.startsWith(name + "="));
+
+    return item ? item.substring(name.length + 1) : "";
+  }
+
+  function getSafeReturnPath() {
+    const saved = getCookie("m4na_oauth_return");
+
+    if (!saved) return "/";
+
+    try {
+      const decoded = decodeURIComponent(saved);
+      const parsed = new URL(decoded, requestUrl.origin);
+
+      if (
+        parsed.origin === requestUrl.origin &&
+        decoded.startsWith("/") &&
+        !decoded.startsWith("//") &&
+        !decoded.includes("\\")
+      ) {
+        return parsed.pathname + parsed.search + parsed.hash;
+      }
+    } catch {
+      return "/";
+    }
+
+    return "/";
+  }
+
   try {
     if (!allowedHosts.includes(requestUrl.hostname)) {
       return new Response("Invalid authentication host.", {
@@ -61,22 +99,12 @@ export async function onRequest(context) {
       );
     }
 
-    const redirectUri =
-      requestUrl.origin + "/auth/callback";
+    const redirectUri = requestUrl.origin + "/auth/callback";
 
     const code = requestUrl.searchParams.get("code");
     const returnedState = requestUrl.searchParams.get("state");
 
-    const cookies = request.headers.get("Cookie") || "";
-
-    const stateCookie = cookies
-      .split(";")
-      .map(value => value.trim())
-      .find(value => value.startsWith("m4na_oauth_state="));
-
-    const savedState = stateCookie
-      ? stateCookie.substring("m4na_oauth_state=".length)
-      : "";
+    const savedState = getCookie("m4na_oauth_state");
 
     if (!secureCompare(savedState, returnedState)) {
       return errorResponse(
@@ -90,7 +118,7 @@ export async function onRequest(context) {
       );
     }
 
-    // 1. Exchange the authorization code with WordPress.
+    // 1. Exchange authorization code with WordPress.
 
     const tokenResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/token",
@@ -131,7 +159,7 @@ export async function onRequest(context) {
       );
     }
 
-    // 2. Retrieve the authenticated WordPress account.
+    // 2. Retrieve authenticated WordPress account.
 
     const profileResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/resource",
@@ -164,7 +192,7 @@ export async function onRequest(context) {
       );
     }
 
-    // 3. Obtain the WordPress member's display information.
+    // 3. Member information.
 
     const memberName = String(
       profile.display_name ||
@@ -178,9 +206,7 @@ export async function onRequest(context) {
       profile.email || ""
     ).trim().toLowerCase();
 
-    // 4. Create an independent M4NA session.
-    // WordPress is the identity authority.
-    // No Supabase membership profile is required.
+    // 4. Create independent Cloudflare KV session.
 
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
@@ -208,13 +234,15 @@ export async function onRequest(context) {
       }
     );
 
-    // 5. Complete login.
+    // 5. Return member to originally requested publication.
+
+    const returnPath = getSafeReturnPath();
 
     const headers = new Headers();
 
     headers.set(
       "Location",
-      new URL("/", request.url).toString()
+      new URL(returnPath, requestUrl.origin).toString()
     );
 
     headers.append(
@@ -225,6 +253,7 @@ export async function onRequest(context) {
     );
 
     headers.append("Set-Cookie", clearStateCookie);
+    headers.append("Set-Cookie", clearReturnCookie);
 
     headers.set("Cache-Control", "no-store");
 
