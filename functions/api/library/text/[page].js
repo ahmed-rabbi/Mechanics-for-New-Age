@@ -67,7 +67,7 @@ export async function onRequestGet({ request, env, params }) {
       supabaseHeaders.Authorization = "Bearer " + supabaseKey;
     }
 
-    const cacheKey = "library:text:en:v1";
+    const cacheKey = "library:text:en:v2";
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
     if (!bookData) {
