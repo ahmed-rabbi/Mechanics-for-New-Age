@@ -105,6 +105,17 @@ header p {
   overflow-wrap: anywhere;
 }
 
+.panel-content img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .status {
   text-align: center;
   padding: 35px 15px;
@@ -242,6 +253,12 @@ footer {
     bottom: 8px;
   }
 }
+
+@media print {
+  body {
+    display: none !important;
+  }
+}
 </style>
 </head>
 
@@ -289,9 +306,7 @@ footer {
 
   <div class="controls">
 
-    <button id="previous" disabled>
-      ← Previous
-    </button>
+    <button id="previous" disabled>← Previous</button>
 
     <label>
       Page
@@ -307,9 +322,7 @@ footer {
 
     <button id="go">Go</button>
 
-    <button id="next" disabled>
-      Next →
-    </button>
+    <button id="next" disabled>Next →</button>
 
   </div>
 
@@ -396,21 +409,63 @@ footer {
     englishText.textContent = message;
     translatedText.textContent = "";
 
+    translationHeading.textContent = "Translated Text";
+
     if (signIn) {
       const link = document.createElement("a");
-      link.href = "/login";
+
+      link.href = "/login?return_to=%2Flibrary";
       link.textContent = "Sign in to your M4NA account";
 
       translatedText.appendChild(link);
     }
   }
 
-  async function translateText(text, language, requestId) {
+  function showBookImage(number, requestId) {
+    const imageUrl = "/api/library/page/" + number;
+
+    englishText.replaceChildren();
+    translatedText.replaceChildren();
+
+    translationHeading.textContent = "Cover Photograph";
+
+    const leftImage = document.createElement("img");
+    leftImage.src = imageUrl;
+    leftImage.alt = number === 1
+      ? "M4NA Classical Mechanics book cover"
+      : "M4NA Copyright Registration Certificate";
+
+    leftImage.draggable = false;
+
+    const rightImage = document.createElement("img");
+    rightImage.src = imageUrl;
+    rightImage.alt = leftImage.alt;
+    rightImage.draggable = false;
+
+    leftImage.addEventListener("error", () => {
+      if (requestId !== requestNumber) return;
+
+      englishText.textContent =
+        "The photograph could not be loaded. Please try again.";
+    });
+
+    rightImage.addEventListener("error", () => {
+      if (requestId !== requestNumber) return;
+
+      translatedText.textContent =
+        "The photograph could not be loaded. Please try again.";
+    });
+
+    englishText.appendChild(leftImage);
+    translatedText.appendChild(rightImage);
+  }
+
+  async function translateText(text, language, page, requestId) {
     if (!text) {
       return "No English text is available to translate.";
     }
 
-    const key = currentPage + ":" + language;
+    const key = page + ":" + language;
 
     if (translations.has(key)) {
       return translations.get(key);
@@ -451,7 +506,7 @@ footer {
     return result;
   }
 
-  async function displayTranslation(text, requestId) {
+  async function displayTranslation(text, page, requestId) {
     translationHeading.textContent =
       selectedLanguage === "en"
         ? "English"
@@ -469,6 +524,7 @@ footer {
       const result = await translateText(
         text,
         selectedLanguage,
+        page,
         requestId
       );
 
@@ -491,6 +547,13 @@ footer {
 
     currentPage = number;
     updateControls();
+
+    if (number === 1 || number === 2) {
+      showBookImage(number, requestId);
+      return;
+    }
+
+    translationHeading.textContent = "Translated Text";
 
     englishText.textContent = "Loading English text...";
     translatedText.textContent = "Preparing translation...";
@@ -536,7 +599,7 @@ footer {
       englishText.textContent = text ||
         "No extracted English text is available for this page.";
 
-      await displayTranslation(text, requestId);
+      await displayTranslation(text, number, requestId);
 
     } catch (error) {
       if (requestId !== requestNumber) return;
@@ -588,10 +651,19 @@ footer {
   languageSelect.addEventListener("change", () => {
     selectedLanguage = languageSelect.value;
 
-    if (authenticated && pageTexts.has(currentPage)) {
+    if (!authenticated) return;
+
+    if (currentPage === 1 || currentPage === 2) {
+      translationHeading.textContent = "Cover Photograph";
+      return;
+    }
+
+    if (pageTexts.has(currentPage)) {
       const requestId = ++requestNumber;
+
       displayTranslation(
         pageTexts.get(currentPage),
+        currentPage,
         requestId
       );
     }
@@ -606,6 +678,12 @@ footer {
 
     if (event.key === "ArrowRight" && currentPage < totalPages) {
       goToPage(currentPage + 1);
+    }
+  });
+
+  document.addEventListener("contextmenu", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
     }
   });
 
@@ -643,7 +721,6 @@ footer {
       const data = await response.json();
 
       authenticated = true;
-
       pageTexts.set(1, data.text_en || "");
 
       await loadPage(1);
@@ -663,7 +740,6 @@ footer {
 })();
 </script>
 
-<!-- M4NA AI Research Assistant -->
 <script
   src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
   data-site="https://mechanicsfornewage.com"
