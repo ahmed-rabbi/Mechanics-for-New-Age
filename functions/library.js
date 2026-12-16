@@ -7,7 +7,9 @@ export async function onRequestGet() {
 <title>M4NA Digital Research Library</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -23,11 +25,18 @@ header {
   padding: 24px 15px;
 }
 
-header h1 { margin: 0 0 9px; font-size: 25px; }
-header p { margin: 0; color: #e1e9d6; }
+header h1 {
+  margin: 0 0 9px;
+  font-size: 25px;
+}
+
+header p {
+  margin: 0;
+  color: #e1e9d6;
+}
 
 .container {
-  max-width: 1100px;
+  max-width: 1450px;
   margin: 25px auto;
   padding: 0 15px;
 }
@@ -43,141 +52,62 @@ header p { margin: 0; color: #e1e9d6; }
   margin: 0 0 8px;
 }
 
-.book-title p { color: #65745a; margin: 0; }
+.book-title p {
+  color: #65745a;
+  margin: 0;
+}
 
 .reader {
   background: white;
   border-radius: 12px;
-  padding: 15px;
+  padding: 18px;
   box-shadow: 0 3px 16px rgba(0,0,0,.09);
 }
 
-.layout-controls {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.page-heading {
+  text-align: center;
+  font-weight: bold;
+  color: #526b35;
   margin-bottom: 14px;
+  font-size: 17px;
 }
 
-.layout-controls button {
-  background: #e5ebdd;
-  color: #344b2c;
-  border: 1px solid #bdc8b3;
+.two-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
 }
 
-.layout-controls button.active {
-  background: #526b35;
-  color: white;
-}
-
-#bookViewport {
-  height: 78vh;
-  min-height: 350px;
-  overflow: auto;
-  background: #e9ece5;
-  border-radius: 8px;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-#bookPages {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  padding: 15px;
-}
-
-#bookViewport.horizontal {
-  overflow-x: auto;
-  overflow-y: auto;
-  scroll-snap-type: x mandatory;
-}
-
-#bookViewport.horizontal #bookPages {
-  flex-direction: row;
-  align-items: flex-start;
-  width: max-content;
-  min-height: 100%;
-}
-
-.book-page {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 180px;
-  scroll-snap-align: start;
-}
-
-#bookViewport.horizontal .book-page {
-  width: min(85vw, 850px);
-  flex: 0 0 min(85vw, 850px);
-}
-
-.page-image {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 180px;
-}
-
-.book-page img {
-  display: block;
-  max-width: 100%;
-  max-height: 75vh;
-  height: auto;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-#bookViewport.horizontal .book-page img {
-  max-height: 65vh;
-}
-
-.page-text {
-  width: 100%;
-  max-width: 850px;
-  margin: 18px auto 10px;
-  padding: 20px;
+.reading-panel {
+  min-width: 0;
+  min-height: 65vh;
   background: #fff;
   border: 1px solid #dce4d3;
   border-radius: 9px;
-  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
-.page-text h3 {
+.panel-heading {
+  background: #e8eee0;
   color: #344b2c;
-  font-size: 17px;
-  margin: 0 0 12px;
-}
-
-.english-text,
-.translation-text {
-  white-space: pre-wrap;
-  line-height: 1.75;
-  font-size: 15px;
-}
-
-.translation-text {
-  margin-top: 18px;
-  padding-top: 15px;
-  border-top: 1px solid #dce4d3;
-}
-
-.translation-heading {
-  color: #526b35;
   font-weight: bold;
-  margin-bottom: 8px;
+  padding: 14px;
+  border-bottom: 1px solid #dce4d3;
+  text-align: center;
+}
+
+.panel-content {
+  padding: 22px;
+  white-space: pre-wrap;
+  line-height: 1.85;
+  font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .status {
   text-align: center;
-  padding: 20px;
+  padding: 35px 15px;
   color: #526b35;
 }
 
@@ -187,7 +117,7 @@ header p { margin: 0; color: #e1e9d6; }
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 button {
@@ -200,8 +130,14 @@ button {
   cursor: pointer;
 }
 
-button:hover { background: #3e5428; }
-button:disabled { opacity: .45; cursor: not-allowed; }
+button:hover {
+  background: #3e5428;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
 
 .page-input {
   width: 75px;
@@ -221,7 +157,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .message {
   text-align: center;
   padding: 35px 15px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .message a {
@@ -261,14 +197,50 @@ footer {
   font-size: 13px;
 }
 
-@media(max-width:600px) {
-  header h1 { font-size: 21px; }
-  .book-title h2 { font-size: 19px; }
-  .reader { padding: 9px; }
-  #bookViewport { height: 72vh; }
-  button { padding: 11px 14px; }
-  .page-text { padding: 14px; }
-  #languageDock { right: 10px; bottom: 10px; }
+@media(max-width:700px) {
+  .container {
+    padding: 0 8px;
+  }
+
+  .reader {
+    padding: 9px;
+  }
+
+  .two-pages {
+    gap: 8px;
+  }
+
+  .panel-heading {
+    padding: 10px 5px;
+    font-size: 13px;
+  }
+
+  .panel-content {
+    padding: 12px 9px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .reading-panel {
+    min-height: 65vh;
+  }
+
+  .book-title h2 {
+    font-size: 19px;
+  }
+
+  header h1 {
+    font-size: 21px;
+  }
+
+  button {
+    padding: 10px 13px;
+  }
+
+  #languageDock {
+    right: 8px;
+    bottom: 8px;
+  }
 }
 </style>
 </head>
@@ -283,35 +255,62 @@ footer {
 <main class="container">
 
 <section class="book-title">
-  <h2>Theories &amp; Elaborations of the Classical Mechanics of M4NA Framework</h2>
+  <h2>Theories &amp; Elaborations of M4NA Classical Mechanics</h2>
   <p>Shah Ahmed Fazley Rabbi, BAM, ndc</p>
 </section>
 
 <section class="reader">
 
-  <div class="layout-controls">
-    <button id="verticalButton" class="active">Vertical Reading</button>
-    <button id="horizontalButton">Horizontal Reading</button>
+  <div class="page-heading" id="pageHeading">
+    Verifying your M4NA membership...
   </div>
 
-  <div id="bookViewport">
-    <div id="bookPages">
-      <div class="status">Verifying your M4NA membership...</div>
-    </div>
+  <div class="two-pages">
+
+    <section class="reading-panel">
+      <div class="panel-heading">
+        Original English
+      </div>
+      <div class="panel-content" id="englishText">
+        Verifying membership...
+      </div>
+    </section>
+
+    <section class="reading-panel">
+      <div class="panel-heading" id="translationHeading">
+        Translated Text
+      </div>
+      <div class="panel-content" id="translatedText">
+        Preparing reader...
+      </div>
+    </section>
+
   </div>
 
   <div class="controls">
-    <button id="previous" disabled>← Previous</button>
+
+    <button id="previous" disabled>
+      ← Previous
+    </button>
 
     <label>
       Page
-      <input class="page-input" id="pageNumber"
-        type="number" min="1" max="365" value="1">
-      of 365
+      <input
+        class="page-input"
+        id="pageNumber"
+        type="number"
+        min="1"
+        max="363"
+        value="1">
+      of 363
     </label>
 
     <button id="go">Go</button>
-    <button id="next" disabled>Next →</button>
+
+    <button id="next" disabled>
+      Next →
+    </button>
+
   </div>
 
   <div class="page-info" id="pageInfo">
@@ -323,6 +322,7 @@ footer {
 
 <div id="languageDock">
   <label for="languageSelect">Reading language</label>
+
   <select id="languageSelect">
     <option value="en">English</option>
     <option value="bn">বাংলা (Bengali)</option>
@@ -344,404 +344,235 @@ footer {
 
 <script>
 (() => {
-  const totalPages = 365;
+  const totalPages = 363;
 
-  const viewport = document.getElementById("bookViewport");
-  const pagesContainer = document.getElementById("bookPages");
+  const englishText = document.getElementById("englishText");
+  const translatedText = document.getElementById("translatedText");
+  const pageHeading = document.getElementById("pageHeading");
+  const translationHeading = document.getElementById("translationHeading");
   const pageNumber = document.getElementById("pageNumber");
   const pageInfo = document.getElementById("pageInfo");
+
   const previous = document.getElementById("previous");
   const next = document.getElementById("next");
   const go = document.getElementById("go");
-
-  const verticalButton = document.getElementById("verticalButton");
-  const horizontalButton = document.getElementById("horizontalButton");
   const languageSelect = document.getElementById("languageSelect");
 
   let currentPage = 1;
-  let horizontal = false;
-  let authenticated = false;
-  let stopped = false;
   let selectedLanguage = "en";
+  let authenticated = false;
+  let requestNumber = 0;
 
-  const pageElements = [];
-  const pageURLs = new Map();
-  const loadingPages = new Set();
-  const loadingTexts = new Set();
   const pageTexts = new Map();
   const translations = new Map();
+
+  const languageNames = {
+    en: "English",
+    bn: "বাংলা (Bengali)",
+    ar: "العربية (Arabic)",
+    hi: "हिन्दी (Hindi)",
+    id: "Indonesian",
+    pt: "Português",
+    ru: "Русский",
+    es: "Español",
+    fr: "Français",
+    de: "Deutsch"
+  };
 
   function updateControls() {
     pageNumber.value = currentPage;
     previous.disabled = currentPage <= 1;
     next.disabled = currentPage >= totalPages;
-    pageInfo.textContent = "Page " + currentPage + " of " + totalPages;
+
+    pageHeading.textContent =
+      "Page " + currentPage + " of " + totalPages;
+
+    pageInfo.textContent =
+      "Currently reading page " + currentPage +
+      " of " + totalPages;
   }
 
   function showMessage(message, signIn = false) {
-    stopped = true;
-    pagesContainer.innerHTML = "";
-
-    const box = document.createElement("div");
-    box.className = "message";
-    box.textContent = message;
+    englishText.textContent = message;
+    translatedText.textContent = "";
 
     if (signIn) {
       const link = document.createElement("a");
       link.href = "/login";
       link.textContent = "Sign in to your M4NA account";
-      box.appendChild(document.createElement("br"));
-      box.appendChild(link);
-    }
 
-    pagesContainer.appendChild(box);
-  }
-
-  function createPages() {
-    pagesContainer.innerHTML = "";
-
-    for (let number = 1; number <= totalPages; number++) {
-      const slot = document.createElement("div");
-      slot.className = "book-page";
-      slot.dataset.page = number;
-
-      const imageArea = document.createElement("div");
-      imageArea.className = "page-image";
-      imageArea.textContent = "Loading page " + number + "...";
-
-      const textArea = document.createElement("div");
-      textArea.className = "page-text";
-
-      const heading = document.createElement("h3");
-      heading.textContent = "Page " + number + " — English text";
-
-      const english = document.createElement("div");
-      english.className = "english-text";
-      english.textContent = "Loading English text...";
-
-      const translation = document.createElement("div");
-      translation.className = "translation-text";
-      translation.hidden = true;
-
-      textArea.appendChild(heading);
-      textArea.appendChild(english);
-      textArea.appendChild(translation);
-
-      slot.appendChild(imageArea);
-      slot.appendChild(textArea);
-
-      pagesContainer.appendChild(slot);
-      pageElements.push(slot);
+      translatedText.appendChild(link);
     }
   }
 
-  function showTranslation(number) {
-    const slot = pageElements[number - 1];
-    if (!slot) return;
-
-    const translationBox = slot.querySelector(".translation-text");
-
-    if (selectedLanguage === "en") {
-      translationBox.hidden = true;
-      translationBox.textContent = "";
-      return;
+  async function translateText(text, language, requestId) {
+    if (!text) {
+      return "No English text is available to translate.";
     }
 
-    translationBox.hidden = false;
-
-    const key = number + ":" + selectedLanguage;
+    const key = currentPage + ":" + language;
 
     if (translations.has(key)) {
-      const heading = document.createElement("div");
-      heading.className = "translation-heading";
-      heading.textContent = "Translated text";
-      translationBox.replaceChildren(heading);
-      translationBox.appendChild(
-        document.createTextNode(translations.get(key))
-      );
-      return;
+      return translations.get(key);
     }
 
-    translationBox.textContent = "Preparing translation...";
+    const chunks = text.match(/[\\s\\S]{1,3000}/g) || [];
+    const results = [];
 
-    translatePage(number, selectedLanguage);
-  }
+    for (const chunk of chunks) {
+      const url =
+        "https://translate.googleapis.com/translate_a/single" +
+        "?client=gtx&sl=en&tl=" +
+        encodeURIComponent(language) +
+        "&dt=t&q=" +
+        encodeURIComponent(chunk);
 
-  async function translatePage(number, language) {
-    const key = number + ":" + language;
-
-    if (translations.has(key)) {
-      showTranslation(number);
-      return;
-    }
-
-    const original = pageTexts.get(number);
-    if (!original) return;
-
-    try {
-      const chunks = original.match(/[\\s\\S]{1,3000}/g) || [];
-      const translatedChunks = [];
-
-      for (const chunk of chunks) {
-        const url =
-          "https://translate.googleapis.com/translate_a/single" +
-          "?client=gtx&sl=en&tl=" + encodeURIComponent(language) +
-          "&dt=t&q=" + encodeURIComponent(chunk);
-
-        const response = await fetch(url);
-
-        if (!response.ok) {
-          throw new Error("Translation service unavailable.");
-        }
-
-        const data = await response.json();
-
-        const translated = Array.isArray(data[0])
-          ? data[0].map(item => item[0] || "").join("")
-          : "";
-
-        translatedChunks.push(translated);
-      }
-
-      const result = translatedChunks.join("");
-      translations.set(key, result);
-
-      if (selectedLanguage === language) {
-        showTranslation(number);
-      }
-
-    } catch (error) {
-      const slot = pageElements[number - 1];
-
-      if (selectedLanguage === language && slot) {
-        const box = slot.querySelector(".translation-text");
-        box.hidden = false;
-        box.textContent =
-          "Translation is temporarily unavailable. Please try again.";
-      }
-    }
-  }
-
-  async function loadText(number) {
-    if (
-      !authenticated ||
-      stopped ||
-      loadingTexts.has(number) ||
-      pageTexts.has(number)
-    ) return;
-
-    loadingTexts.add(number);
-
-    const slot = pageElements[number - 1];
-    const english = slot.querySelector(".english-text");
-
-    try {
-      const response = await fetch(
-        "/api/library/text/" + number,
-        {
-          credentials: "same-origin",
-          cache: "no-store"
-        }
-      );
-
-      if (response.status === 401) {
-        showMessage(
-          "Your M4NA membership session has expired. Please sign in again.",
-          true
-        );
-        return;
-      }
+      const response = await fetch(url);
 
       if (!response.ok) {
-        english.textContent = "English text is temporarily unavailable.";
-        return;
+        throw new Error("Translation service unavailable.");
       }
 
       const data = await response.json();
-      const text = data.text_en || "";
 
-      pageTexts.set(number, text);
+      const translated = Array.isArray(data[0])
+        ? data[0].map(item => item[0] || "").join("")
+        : "";
 
-      english.textContent = text ||
+      results.push(translated);
+    }
+
+    const result = results.join("");
+
+    if (requestId === requestNumber) {
+      translations.set(key, result);
+    }
+
+    return result;
+  }
+
+  async function displayTranslation(text, requestId) {
+    translationHeading.textContent =
+      selectedLanguage === "en"
+        ? "English"
+        : languageNames[selectedLanguage];
+
+    if (selectedLanguage === "en") {
+      translatedText.textContent = text ||
         "No extracted English text is available for this page.";
-
-      showTranslation(number);
-
-    } catch (error) {
-      english.textContent =
-        "Unable to retrieve English text. Please try again.";
-    } finally {
-      loadingTexts.delete(number);
-    }
-  }
-
-  async function loadImage(number) {
-    if (!authenticated || stopped || loadingPages.has(number)) return;
-
-    const slot = pageElements[number - 1];
-    if (!slot || slot.querySelector("img")) return;
-
-    loadingPages.add(number);
-
-    try {
-      const response = await fetch(
-        "/api/library/page/" + number,
-        {
-          credentials: "same-origin",
-          cache: "no-store"
-        }
-      );
-
-      if (response.status === 401) {
-        showMessage(
-          "Access to this book requires an active M4NA member account.",
-          true
-        );
-        return;
-      }
-
-      if (!response.ok) {
-        slot.querySelector(".page-image").textContent =
-          "Unable to load page " + number + ".";
-        return;
-      }
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-
-      pageURLs.set(number, url);
-
-      const image = document.createElement("img");
-      image.alt = "M4NA book page " + number;
-      image.draggable = false;
-      image.src = url;
-
-      image.addEventListener("contextmenu", event => {
-        event.preventDefault();
-      });
-
-      const imageArea = slot.querySelector(".page-image");
-      imageArea.replaceChildren(image);
-
-    } catch (error) {
-      slot.querySelector(".page-image").textContent =
-        "Connection error. Please try again.";
-    } finally {
-      loadingPages.delete(number);
-    }
-  }
-
-  const loadObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (!entry.isIntersecting || stopped) return;
-
-      const number = Number(entry.target.dataset.page);
-
-      loadImage(number);
-      loadText(number);
-    });
-  }, {
-    root: viewport,
-    rootMargin: "150% 150%",
-    threshold: 0
-  });
-
-  const unloadObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) return;
-
-      const number = Number(entry.target.dataset.page);
-      const url = pageURLs.get(number);
-
-      if (!url || number === currentPage) return;
-
-      const image = entry.target.querySelector("img");
-
-      if (image) {
-        image.remove();
-        URL.revokeObjectURL(url);
-        pageURLs.delete(number);
-
-        entry.target.querySelector(".page-image").textContent =
-          "Page " + number;
-      }
-    });
-  }, {
-    root: viewport,
-    rootMargin: "300% 300%",
-    threshold: 0
-  });
-
-  const activeObserver = new IntersectionObserver(entries => {
-    const visible = entries
-      .filter(entry => entry.isIntersecting)
-      .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-
-    if (visible.length) {
-      currentPage = Number(visible[0].target.dataset.page);
-      updateControls();
-    }
-  }, {
-    root: viewport,
-    threshold: [0.4, 0.6, 0.8]
-  });
-
-  function observePages() {
-    pageElements.forEach(slot => {
-      loadObserver.observe(slot);
-      unloadObserver.observe(slot);
-      activeObserver.observe(slot);
-    });
-  }
-
-  function goToPage(number) {
-    if (!Number.isInteger(number) || number < 1 || number > totalPages) {
-      pageInfo.textContent = "Enter a page number between 1 and 365.";
       return;
     }
+
+    translatedText.textContent = "Preparing translation...";
+
+    try {
+      const result = await translateText(
+        text,
+        selectedLanguage,
+        requestId
+      );
+
+      if (requestId !== requestNumber) return;
+
+      translatedText.textContent = result;
+
+    } catch (error) {
+      if (requestId !== requestNumber) return;
+
+      translatedText.textContent =
+        "Translation is temporarily unavailable. Please try again.";
+    }
+  }
+
+  async function loadPage(number) {
+    if (!authenticated) return;
+
+    const requestId = ++requestNumber;
 
     currentPage = number;
     updateControls();
 
-    const slot = pageElements[number - 1];
+    englishText.textContent = "Loading English text...";
+    translatedText.textContent = "Preparing translation...";
 
-    slot.scrollIntoView({
-      behavior: "smooth",
-      block: horizontal ? "start" : "start",
-      inline: horizontal ? "start" : "nearest"
-    });
+    try {
+      let text;
 
-    loadImage(number);
-    loadText(number);
+      if (pageTexts.has(number)) {
+        text = pageTexts.get(number);
+      } else {
+        const response = await fetch(
+          "/api/library/text/" + number,
+          {
+            credentials: "same-origin",
+            cache: "no-store"
+          }
+        );
+
+        if (response.status === 401) {
+          authenticated = false;
+
+          showMessage(
+            "Your M4NA membership session has expired. Please sign in again.",
+            true
+          );
+
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error("Unable to retrieve book page.");
+        }
+
+        const data = await response.json();
+
+        text = data.text_en || "";
+
+        pageTexts.set(number, text);
+      }
+
+      if (requestId !== requestNumber) return;
+
+      englishText.textContent = text ||
+        "No extracted English text is available for this page.";
+
+      await displayTranslation(text, requestId);
+
+    } catch (error) {
+      if (requestId !== requestNumber) return;
+
+      englishText.textContent =
+        "Unable to retrieve this page. Please try again.";
+
+      translatedText.textContent =
+        "Translation is unavailable.";
+    }
   }
 
-  function setLayout(useHorizontal) {
-    horizontal = useHorizontal;
+  function goToPage(number) {
+    if (
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > totalPages
+    ) {
+      pageInfo.textContent =
+        "Enter a page number between 1 and 363.";
+      return;
+    }
 
-    viewport.classList.toggle("horizontal", horizontal);
-    verticalButton.classList.toggle("active", !horizontal);
-    horizontalButton.classList.toggle("active", horizontal);
-
-    goToPage(currentPage);
+    loadPage(number);
   }
-
-  languageSelect.addEventListener("change", () => {
-    selectedLanguage = languageSelect.value;
-
-    pageTexts.forEach((text, number) => {
-      showTranslation(number);
-    });
-  });
-
-  verticalButton.addEventListener("click", () => setLayout(false));
-  horizontalButton.addEventListener("click", () => setLayout(true));
 
   previous.addEventListener("click", () => {
-    if (currentPage > 1) goToPage(currentPage - 1);
+    if (currentPage > 1) {
+      goToPage(currentPage - 1);
+    }
   });
 
   next.addEventListener("click", () => {
-    if (currentPage < totalPages) goToPage(currentPage + 1);
+    if (currentPage < totalPages) {
+      goToPage(currentPage + 1);
+    }
   });
 
   go.addEventListener("click", () => {
@@ -751,6 +582,18 @@ footer {
   pageNumber.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       goToPage(Number(pageNumber.value));
+    }
+  });
+
+  languageSelect.addEventListener("change", () => {
+    selectedLanguage = languageSelect.value;
+
+    if (authenticated && pageTexts.has(currentPage)) {
+      const requestId = ++requestNumber;
+      displayTranslation(
+        pageTexts.get(currentPage),
+        requestId
+      );
     }
   });
 
@@ -766,16 +609,10 @@ footer {
     }
   });
 
-  document.addEventListener("contextmenu", event => {
-    event.preventDefault();
-  });
-
   async function verifyAndStart() {
-    createPages();
-
     try {
       const response = await fetch(
-        "/api/library/page/1",
+        "/api/library/text/1",
         {
           credentials: "same-origin",
           cache: "no-store"
@@ -787,6 +624,8 @@ footer {
           "Access to this book requires an active M4NA member account.",
           true
         );
+
+        pageHeading.textContent = "Membership required";
         pageInfo.textContent = "Please sign in to continue.";
         return;
       }
@@ -795,37 +634,27 @@ footer {
         showMessage(
           "Unable to verify your M4NA membership. Please try again."
         );
+
+        pageInfo.textContent =
+          "Library service temporarily unavailable.";
         return;
       }
 
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
+      const data = await response.json();
 
       authenticated = true;
 
-      const firstSlot = pageElements[0];
-      const image = document.createElement("img");
+      pageTexts.set(1, data.text_en || "");
 
-      image.alt = "M4NA book page 1";
-      image.draggable = false;
-      image.src = url;
-
-      image.addEventListener("contextmenu", event => {
-        event.preventDefault();
-      });
-
-      firstSlot.querySelector(".page-image").replaceChildren(image);
-      pageURLs.set(1, url);
-
-      observePages();
-      updateControls();
-      loadText(1);
-
-      goToPage(1);
+      await loadPage(1);
 
     } catch (error) {
-      showMessage("Connection error. Please refresh and try again.");
-      pageInfo.textContent = "Unable to connect to the library.";
+      showMessage(
+        "Connection error. Please refresh and try again."
+      );
+
+      pageInfo.textContent =
+        "Unable to connect to the library.";
     }
   }
 
