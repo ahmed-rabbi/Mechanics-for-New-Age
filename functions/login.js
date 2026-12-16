@@ -346,7 +346,18 @@ form.addEventListener("submit", async function(event) {
       );
     }
 
-    window.location.href = "/dashboard";
+    const returnTo = new URLSearchParams(
+  window.location.search
+).get("return_to");
+
+const safeReturn =
+  returnTo &&
+  returnTo.startsWith("/") &&
+  !returnTo.startsWith("//")
+    ? returnTo
+    : "/";
+
+window.location.href = safeReturn;
 
   } catch (error) {
 
