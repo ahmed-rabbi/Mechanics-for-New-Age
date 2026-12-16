@@ -1,3 +1,4 @@
+```javascript
 function jsonError(error, status) {
   return Response.json(
     { error },
@@ -76,18 +77,25 @@ export async function onRequestGet({ request, env, params }) {
     }
 
     const session = JSON.parse(sessionData);
-    const userId = session.user?.id;
 
-    if (!userId) {
+    // Use the WordPress ID stored by the M4NA login callback
+    const wordpressUserId = Number(
+      session.user?.wordpress_user_id || session.user?.id
+    );
+
+    if (
+      !Number.isSafeInteger(wordpressUserId) ||
+      wordpressUserId <= 0
+    ) {
       return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // 5. Verify active M4NA membership
+    // 5. Verify active M4NA membership using WordPress user ID
     const profileResponse = await fetch(
       supabaseUrl +
       "/rest/v1/m4na_member_profiles" +
-      "?user_id=eq." + encodeURIComponent(userId) +
-      "&select=user_id,status",
+      "?wordpress_user_id=eq." + encodeURIComponent(wordpressUserId) +
+      "&select=wordpress_user_id,status",
       {
         headers: supabaseHeaders
       }
@@ -185,3 +193,4 @@ export async function onRequestGet({ request, env, params }) {
     return jsonError("Unable to load research page.", 500);
   }
 }
+```
