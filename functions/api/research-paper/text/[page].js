@@ -1,81 +1,3 @@
-async function verifyMember(request, env) {
-  const supabaseKey =
-    env.SUPABASE_SECRET_KEY ||
-    env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (
-    !env.M4NA_SESSIONS ||
-    !env.SUPABASE_URL ||
-    !supabaseKey
-  ) {
-    return { error: "service_unavailable", status: 503 };
-  }
-
-  const cookieHeader = request.headers.get("Cookie") || "";
-
-  const cookie = cookieHeader
-    .split(";")
-    .map(value => value.trim())
-    .find(value => value.startsWith("m4na_session="));
-
-  const sessionId = cookie
-    ? cookie.substring("m4na_session=".length)
-    : "";
-
-  if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-    return { error: "unauthorized", status: 401 };
-  }
-
-  const sessionData = await env.M4NA_SESSIONS.get(
-    "session:" + sessionId
-  );
-
-  if (!sessionData) {
-    return { error: "unauthorized", status: 401 };
-  }
-
-  let session;
-
-  try {
-    session = JSON.parse(sessionData);
-  } catch {
-    return { error: "unauthorized", status: 401 };
-  }
-
-  const user = session?.user;
-  const wordpressUserId = Number(user?.wordpress_user_id);
-
-  if (
-    user?.provider !== "wordpress" ||
-    !Number.isSafeInteger(wordpressUserId) ||
-    wordpressUserId <= 0 ||
-    String(user.id) !== String(wordpressUserId)
-  ) {
-    await env.M4NA_SESSIONS.delete(
-      "session:" + sessionId
-    );
-
-    return { error: "unauthorized", status: 401 };
-  }
-
-  const supabaseUrl =
-    env.SUPABASE_URL.replace(/\/+$/, "");
-
-  const headers = {
-    apikey: supabaseKey
-  };
-
-  if (supabaseKey.startsWith("eyJ")) {
-    headers.Authorization = "Bearer " + supabaseKey;
-  }
-
-  return {
-    ok: true,
-    supabaseUrl,
-    headers
-  };
-}
-
 function jsonError(error, status) {
   return Response.json(
     { error },
@@ -88,48 +10,151 @@ function jsonError(error, status) {
   );
 }
 
-export async function onRequestGet({
-  request,
-  env,
-  params
-}) {
+export async function onRequestGet({ request, env, params }) {
   try {
-    // 1. Verify WordPress authentication.
-    const auth = await verifyMember(request, env);
-
-    if (!auth.ok) {
-      return jsonError(auth.error, auth.status);
-    }
-
-    // 2. Validate requested page.
-    const n = Number(params.page);
+    // 1. Check required environment configuration.
+    const supabaseKey =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      "";
 
     if (
-      !Number.isInteger(n) ||
-      n < 1 ||
-      n > Number(
-        env.M4NA_RESEARCH_PAPER_001_PAGES || 30
-      )
+      !env.M4NA_SESSIONS ||
+      !env.SUPABASE_URL ||
+      !supabaseKey
     ) {
-      return new Response("Page not found", {
+      return jsonError(
+        "Library service is not configured.",
+        503
+      );
+    }
+
+    // 2. Prepare Supabase credentials.
+    const supabaseHeaders = {
+      apikey: supabaseKey
+    };
+
+    if (
+      !env.SUPABASE_SECRET_KEY &&
+      env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      supabaseHeaders.Authorization =
+        "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+    }
+
+    const supabaseUrl =
+      env.SUPABASE_URL.replace(/\/+$/, "");
+
+    // 3. Validate requested page.
+    const pageNumber = Number(params.page);
+
+    const totalAllowedPages = Number(
+      env.M4NA_RESEARCH_PAPER_001_PAGES || 23
+    );
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      pageNumber > totalAllowedPages
+    ) {
+      return new Response("Page not found.", {
         status: 404
       });
     }
 
-    // 3. Retrieve cached publication data.
+    // 4. Read M4NA session cookie.
+    const cookieHeader =
+      request.headers.get("Cookie") || "";
+
+    const sessionCookie = cookieHeader
+      .split(";")
+      .map(value => value.trim())
+      .find(value => value.startsWith("m4na_session="));
+
+    const sessionId = sessionCookie
+      ? sessionCookie.substring("m4na_session=".length)
+      : "";
+
+    if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+      return jsonError(
+        "Please sign in with your M4NA account to read this paper.",
+        401
+      );
+    }
+
+    // 5. Retrieve session from Cloudflare KV.
+    const sessionData = await env.M4NA_SESSIONS.get(
+      "session:" + sessionId
+    );
+
+    if (!sessionData) {
+      return jsonError(
+        "Please sign in with your M4NA account to read this paper.",
+        401
+      );
+    }
+
+    const session = JSON.parse(sessionData);
+    const userId = session.user?.id;
+
+    if (!userId) {
+      return jsonError(
+        "Please sign in with your M4NA account to read this paper.",
+        401
+      );
+    }
+
+    // 6. Verify active M4NA membership.
+    const profileResponse = await fetch(
+      supabaseUrl +
+      "/rest/v1/m4na_member_profiles" +
+      "?user_id=eq." + encodeURIComponent(userId) +
+      "&select=user_id,status",
+      {
+        headers: supabaseHeaders
+      }
+    );
+
+    if (!profileResponse.ok) {
+      console.error(
+        "Membership verification failed:",
+        profileResponse.status
+      );
+
+      return jsonError(
+        "Unable to verify your M4NA membership.",
+        503
+      );
+    }
+
+    const profiles = await profileResponse.json();
+    const profile = profiles[0];
+
+    if (!profile || profile.status !== "active") {
+      await env.M4NA_SESSIONS.delete(
+        "session:" + sessionId
+      );
+
+      return jsonError(
+        "An active M4NA membership is required to read this paper.",
+        401
+      );
+    }
+
+    // 7. Retrieve cached publication data.
     const cacheKey = "research-paper-001:en:v1";
 
     let paperData = await env.M4NA_SESSIONS.get(
       cacheKey
     );
 
-    // 4. Retrieve the private publication if not cached.
+    // 8. Retrieve publication from private Supabase Storage.
     if (!paperData) {
       const storageResponse = await fetch(
-        auth.supabaseUrl +
+        supabaseUrl +
         "/storage/v1/object/m4na-digital-library/research-paper-001-en.json",
         {
-          headers: auth.headers
+          headers: supabaseHeaders
         }
       );
 
@@ -140,7 +165,7 @@ export async function onRequestGet({
         );
 
         return jsonError(
-          "Research paper content is unavailable",
+          "Research paper content is unavailable.",
           503
         );
       }
@@ -154,21 +179,20 @@ export async function onRequestGet({
       );
     }
 
-    // 5. Extract the requested page text.
+    // 9. Extract requested page text.
     const data = JSON.parse(paperData);
-
-    const page = data.pages?.[n - 1];
+    const page = data.pages?.[pageNumber - 1];
 
     if (!page) {
-      return new Response("Page not found", {
+      return new Response("Page not found.", {
         status: 404
       });
     }
 
-    // 6. Return original text for language conversion.
+    // 10. Return text only after membership verification.
     return Response.json(
       {
-        page: n,
+        page: pageNumber,
         total_pages: data.pages.length,
         title: page.title,
         text: page.text
@@ -188,7 +212,7 @@ export async function onRequestGet({
     );
 
     return jsonError(
-      "Unable to load research text",
+      "Unable to load research text.",
       500
     );
   }
