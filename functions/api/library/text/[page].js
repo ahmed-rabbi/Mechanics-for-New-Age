@@ -1,4 +1,3 @@
-```javascript
 export async function onRequestGet({ request, env, params }) {
   const noCache = {
     "Cache-Control": "no-store"
@@ -236,4 +235,3 @@ export async function onRequestGet({ request, env, params }) {
     );
   }
 }
-```
