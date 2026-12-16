@@ -76,8 +76,6 @@ export async function onRequestGet({ request, env, params }) {
     }
 
     const session = JSON.parse(sessionData);
-
-    // Use exactly the same identity method as the working book API.
     const userId = session.user?.id;
 
     if (!userId) {
@@ -96,21 +94,18 @@ export async function onRequestGet({ request, env, params }) {
     );
 
     if (!profileResponse.ok) {
-  const errorDetails = await profileResponse.text();
+      const errorDetails = await profileResponse.text();
 
-  console.error(
-    "Research Paper membership verification failed:",
-    profileResponse.status,
-    errorDetails
-  );
+      console.error(
+        "Research Paper membership verification failed:",
+        profileResponse.status,
+        errorDetails
+      );
 
-  return jsonResponse(
-    { error: "Unable to verify your M4NA membership." },
-    503
-  );
-}
-
-      return jsonError("Unable to verify your M4NA membership.", 503);
+      return jsonError(
+        "Unable to verify your M4NA membership.",
+        503
+      );
     }
 
     const profiles = await profileResponse.json();
@@ -145,7 +140,10 @@ export async function onRequestGet({ request, env, params }) {
           storageResponse.status
         );
 
-        return jsonError("Research paper content is unavailable.", 503);
+        return jsonError(
+          "Research paper content is unavailable.",
+          503
+        );
       }
 
       paperData = await storageResponse.text();
