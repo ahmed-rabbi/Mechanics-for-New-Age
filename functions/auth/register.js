@@ -1,4 +1,3 @@
-```javascript
 export async function onRequest({ request, env }) {
 
   const noCache = {
@@ -101,8 +100,13 @@ export async function onRequest({ request, env }) {
     // 1. CREATE CENTRAL SUPABASE ACCOUNT
     // -----------------------------------------
 
-    const signupResponse = await fetch(
-      `${supabaseUrl}/auth/v1/signup?redirect_to=${encodeURIComponent(verificationUrl)}`,
+    const signupUrl =
+  supabaseUrl +
+  "/auth/v1/signup?redirect_to=" +
+  encodeURIComponent(verificationUrl);
+
+const signupResponse = await fetch(
+  signupUrl,
       {
         method: "POST",
         headers: {
@@ -268,4 +272,3 @@ export async function onRequest({ request, env }) {
     );
   }
 }
-```
