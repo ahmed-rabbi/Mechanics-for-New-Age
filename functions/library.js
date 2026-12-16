@@ -359,6 +359,21 @@ footer {
 (() => {
   const totalPages = 363;
 
+  const imagePages = {
+    1: {
+      heading: "Front Cover Photograph",
+      alt: "M4NA Classical Mechanics front cover"
+    },
+    2: {
+      heading: "Copyright Page Photograph",
+      alt: "M4NA copyright registration certificate"
+    },
+    363: {
+      heading: "Back Cover Photograph",
+      alt: "M4NA Classical Mechanics back cover"
+    }
+  };
+
   const englishText = document.getElementById("englishText");
   const translatedText = document.getElementById("translatedText");
   const pageHeading = document.getElementById("pageHeading");
@@ -392,6 +407,13 @@ footer {
     de: "Deutsch"
   };
 
+  function isImagePage(number) {
+    return Object.prototype.hasOwnProperty.call(
+      imagePages,
+      number
+    );
+  }
+
   function updateControls() {
     pageNumber.value = currentPage;
     previous.disabled = currentPage <= 1;
@@ -407,7 +429,7 @@ footer {
 
   function showMessage(message, signIn = false) {
     englishText.textContent = message;
-    translatedText.textContent = "";
+    translatedText.replaceChildren();
 
     translationHeading.textContent = "Translated Text";
 
@@ -423,23 +445,21 @@ footer {
 
   function showBookImage(number, requestId) {
     const imageUrl = "/api/library/page/" + number;
+    const imageDetails = imagePages[number];
 
     englishText.replaceChildren();
     translatedText.replaceChildren();
 
-    translationHeading.textContent = "Cover Photograph";
+    translationHeading.textContent = imageDetails.heading;
 
     const leftImage = document.createElement("img");
     leftImage.src = imageUrl;
-    leftImage.alt = number === 1
-      ? "M4NA Classical Mechanics book cover"
-      : "M4NA Copyright Registration Certificate";
-
+    leftImage.alt = imageDetails.alt;
     leftImage.draggable = false;
 
     const rightImage = document.createElement("img");
     rightImage.src = imageUrl;
-    rightImage.alt = leftImage.alt;
+    rightImage.alt = imageDetails.alt;
     rightImage.draggable = false;
 
     leftImage.addEventListener("error", () => {
@@ -548,7 +568,7 @@ footer {
     currentPage = number;
     updateControls();
 
-    if (number === 1 || number === 2) {
+    if (isImagePage(number)) {
       showBookImage(number, requestId);
       return;
     }
@@ -623,6 +643,10 @@ footer {
       return;
     }
 
+    goToPageSafe(number);
+  }
+
+  function goToPageSafe(number) {
     loadPage(number);
   }
 
@@ -653,8 +677,9 @@ footer {
 
     if (!authenticated) return;
 
-    if (currentPage === 1 || currentPage === 2) {
-      translationHeading.textContent = "Cover Photograph";
+    if (isImagePage(currentPage)) {
+      translationHeading.textContent =
+        imagePages[currentPage].heading;
       return;
     }
 
