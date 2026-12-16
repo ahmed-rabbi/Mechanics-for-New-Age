@@ -96,10 +96,19 @@ export async function onRequestGet({ request, env, params }) {
     );
 
     if (!profileResponse.ok) {
-      console.error(
-        "Research Paper membership verification failed:",
-        profileResponse.status
-      );
+  const errorDetails = await profileResponse.text();
+
+  console.error(
+    "Research Paper membership verification failed:",
+    profileResponse.status,
+    errorDetails
+  );
+
+  return jsonResponse(
+    { error: "Unable to verify your M4NA membership." },
+    503
+  );
+}
 
       return jsonError("Unable to verify your M4NA membership.", 503);
     }
