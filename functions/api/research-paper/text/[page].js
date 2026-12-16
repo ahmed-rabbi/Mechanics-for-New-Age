@@ -12,42 +12,28 @@ function jsonError(error, status) {
 
 export async function onRequestGet({ request, env, params }) {
   try {
-    // 1. Check required environment configuration.
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
       "";
 
-    if (
-      !env.M4NA_SESSIONS ||
-      !env.SUPABASE_URL ||
-      !supabaseKey
-    ) {
-      return jsonError(
-        "Library service is not configured.",
-        503
-      );
+    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
+      return jsonError("Library service is not configured.", 503);
     }
 
-    // 2. Prepare Supabase credentials.
     const supabaseHeaders = {
       apikey: supabaseKey
     };
 
-    if (
-      !env.SUPABASE_SECRET_KEY &&
-      env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
+    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
       supabaseHeaders.Authorization =
         "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
     }
 
-    const supabaseUrl =
-      env.SUPABASE_URL.replace(/\/+$/, "");
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
-    // 3. Validate requested page.
+    // Validate requested page.
     const pageNumber = Number(params.page);
-
     const totalAllowedPages = Number(
       env.M4NA_RESEARCH_PAPER_001_PAGES || 23
     );
@@ -57,14 +43,11 @@ export async function onRequestGet({ request, env, params }) {
       pageNumber < 1 ||
       pageNumber > totalAllowedPages
     ) {
-      return new Response("Page not found.", {
-        status: 404
-      });
+      return new Response("Page not found.", { status: 404 });
     }
 
-    // 4. Read M4NA session cookie.
-    const cookieHeader =
-      request.headers.get("Cookie") || "";
+    // Read M4NA session cookie.
+    const cookieHeader = request.headers.get("Cookie") || "";
 
     const sessionCookie = cookieHeader
       .split(";")
@@ -76,39 +59,40 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError(
-        "Please sign in with your M4NA account to read this paper.",
-        401
-      );
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // 5. Retrieve session from Cloudflare KV.
+    // Retrieve session from Cloudflare KV.
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
     );
 
     if (!sessionData) {
-      return jsonError(
-        "Please sign in with your M4NA account to read this paper.",
-        401
-      );
+      return jsonError("Your M4NA session has expired. Please sign in again.", 401);
     }
 
     const session = JSON.parse(sessionData);
-    const userId = session.user?.id;
+    const user = session?.user;
 
-    if (!userId) {
-      return jsonError(
-        "Please sign in with your M4NA account to read this paper.",
-        401
-      );
+    // Verify WordPress authentication.
+    const wordpressUserId = Number(user?.wordpress_user_id);
+
+    if (
+      user?.provider !== "wordpress" ||
+      !Number.isSafeInteger(wordpressUserId) ||
+      wordpressUserId <= 0 ||
+      String(user.id) !== String(wordpressUserId)
+    ) {
+      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // 6. Verify active M4NA membership.
+    // Verify active M4NA membership.
     const profileResponse = await fetch(
       supabaseUrl +
       "/rest/v1/m4na_member_profiles" +
-      "?user_id=eq." + encodeURIComponent(userId) +
+      "?user_id=eq." + encodeURIComponent(wordpressUserId) +
       "&select=user_id,status",
       {
         headers: supabaseHeaders
@@ -116,24 +100,15 @@ export async function onRequestGet({ request, env, params }) {
     );
 
     if (!profileResponse.ok) {
-      console.error(
-        "Membership verification failed:",
-        profileResponse.status
-      );
-
-      return jsonError(
-        "Unable to verify your M4NA membership.",
-        503
-      );
+      console.error("Membership verification failed:", profileResponse.status);
+      return jsonError("Unable to verify your M4NA membership.", 503);
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete(
-        "session:" + sessionId
-      );
+      await env.M4NA_SESSIONS.delete("session:" + sessionId);
 
       return jsonError(
         "An active M4NA membership is required to read this paper.",
@@ -141,14 +116,12 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 7. Retrieve cached publication data.
+    // Retrieve cached publication data.
     const cacheKey = "research-paper-001:en:v1";
 
-    let paperData = await env.M4NA_SESSIONS.get(
-      cacheKey
-    );
+    let paperData = await env.M4NA_SESSIONS.get(cacheKey);
 
-    // 8. Retrieve publication from private Supabase Storage.
+    // Retrieve private publication if not cached.
     if (!paperData) {
       const storageResponse = await fetch(
         supabaseUrl +
@@ -159,15 +132,8 @@ export async function onRequestGet({ request, env, params }) {
       );
 
       if (!storageResponse.ok) {
-        console.error(
-          "Private research storage error:",
-          storageResponse.status
-        );
-
-        return jsonError(
-          "Research paper content is unavailable.",
-          503
-        );
+        console.error("Private research storage error:", storageResponse.status);
+        return jsonError("Research paper content is unavailable.", 503);
       }
 
       paperData = await storageResponse.text();
@@ -179,17 +145,14 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 9. Extract requested page text.
+    // Extract requested page text.
     const data = JSON.parse(paperData);
     const page = data.pages?.[pageNumber - 1];
 
     if (!page) {
-      return new Response("Page not found.", {
-        status: 404
-      });
+      return new Response("Page not found.", { status: 404 });
     }
 
-    // 10. Return text only after membership verification.
     return Response.json(
       {
         page: pageNumber,
@@ -206,14 +169,7 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   } catch (error) {
-    console.error(
-      "M4NA research text error:",
-      error
-    );
-
-    return jsonError(
-      "Unable to load research text.",
-      500
-    );
+    console.error("M4NA research text error:", error);
+    return jsonError("Unable to load research text.", 500);
   }
 }
