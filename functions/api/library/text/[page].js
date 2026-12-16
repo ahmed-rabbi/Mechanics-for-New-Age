@@ -1,36 +1,74 @@
 export async function onRequestGet({ request, env, params }) {
+  const noCache = {
+    "Cache-Control": "no-store"
+  };
+
   const unauthorized = () =>
     Response.json(
-      { error: "Please sign in with your M4NA account to read this book." },
+      {
+        error: "Please sign in with your M4NA account to read this book."
+      },
       {
         status: 401,
-        headers: { "Cache-Control": "no-store" }
+        headers: noCache
       }
     );
 
   try {
+    // -----------------------------------------
+    // 1. CHECK LIBRARY CONFIGURATION
+    // -----------------------------------------
+
+    const supabaseKey =
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      "";
+
     if (
       !env.M4NA_SESSIONS ||
       !env.SUPABASE_URL ||
-      !env.SUPABASE_SERVICE_ROLE_KEY
+      !supabaseKey
     ) {
       return Response.json(
         { error: "Library service is not configured." },
-        { status: 503 }
+        { status: 503, headers: noCache }
       );
     }
+
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+
+    // New Supabase secret keys are not JWTs.
+    // Legacy service-role JWT keys require Bearer authorization.
+    const supabaseHeaders = {
+      "apikey": supabaseKey
+    };
+
+    if (!env.SUPABASE_SECRET_KEY) {
+      supabaseHeaders["Authorization"] =
+        "Bearer " + supabaseKey;
+    }
+
+    // -----------------------------------------
+    // 2. VALIDATE PAGE NUMBER
+    // -----------------------------------------
 
     const pageNumber = Number(params.page);
 
     if (
       !Number.isInteger(pageNumber) ||
       pageNumber < 1 ||
-      pageNumber > 365
+      pageNumber > 363
     ) {
-      return new Response("Page not found.", { status: 404 });
+      return new Response("Page not found.", {
+        status: 404,
+        headers: noCache
+      });
     }
 
-    // Verify the existing M4NA session.
+    // -----------------------------------------
+    // 3. VERIFY EXISTING M4NA SESSION
+    // -----------------------------------------
+
     const cookieHeader = request.headers.get("Cookie") || "";
 
     const sessionCookie = cookieHeader
@@ -61,25 +99,29 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // Verify active central M4NA membership.
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+    // -----------------------------------------
+    // 4. VERIFY ACTIVE CENTRAL MEMBERSHIP
+    // -----------------------------------------
 
     const profileResponse = await fetch(
       `${supabaseUrl}/rest/v1/m4na_member_profiles` +
       `?user_id=eq.${encodeURIComponent(userId)}` +
       `&select=user_id,status`,
       {
-        headers: {
-          "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        }
+        headers: supabaseHeaders
       }
     );
 
     if (!profileResponse.ok) {
+      console.error(
+        "M4NA membership verification failed:",
+        profileResponse.status,
+        await profileResponse.text()
+      );
+
       return Response.json(
         { error: "Unable to verify membership." },
-        { status: 503 }
+        { status: 503, headers: noCache }
       );
     }
 
@@ -87,17 +129,24 @@ export async function onRequestGet({ request, env, params }) {
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+      await env.M4NA_SESSIONS.delete(
+        "session:" + sessionId
+      );
+
       return unauthorized();
     }
 
-    // Retrieve the private book text, caching it in the existing KV.
-    const cacheKey = "library:text:en:v1";
+    // -----------------------------------------
+    // 5. RETRIEVE BOOK TEXT FROM PRIVATE STORAGE
+    // -----------------------------------------
+
+    const cacheKey = "library:text:en:363-preview:v1";
+
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
     if (!bookData) {
       const storagePath =
-        "classical-mechanics-m4na-text/m4na-book-text-en.json";
+        "classical-mechanics-m4na-text-363-staging/m4na-book-text-en.json";
 
       const encodedPath = storagePath
         .split("/")
@@ -107,31 +156,35 @@ export async function onRequestGet({ request, env, params }) {
       const bookResponse = await fetch(
         `${supabaseUrl}/storage/v1/object/m4na-digital-library/${encodedPath}`,
         {
-          headers: {
-            "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-            "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-          }
+          headers: supabaseHeaders
         }
       );
 
       if (!bookResponse.ok) {
-        console.error("Book text retrieval failed:", bookResponse.status);
+        console.error(
+          "Book text retrieval failed:",
+          bookResponse.status,
+          await bookResponse.text()
+        );
 
         return Response.json(
           { error: "Book text is temporarily unavailable." },
-          { status: 503 }
+          { status: 503, headers: noCache }
         );
       }
 
       bookData = await bookResponse.text();
 
-      // Cache for one hour.
       await env.M4NA_SESSIONS.put(
         cacheKey,
         bookData,
         { expirationTtl: 3600 }
       );
     }
+
+    // -----------------------------------------
+    // 6. EXTRACT REQUESTED PAGE
+    // -----------------------------------------
 
     const book = JSON.parse(bookData);
 
@@ -144,8 +197,15 @@ export async function onRequestGet({ request, env, params }) {
     );
 
     if (!page) {
-      return new Response("Page not found.", { status: 404 });
+      return new Response("Page not found.", {
+        status: 404,
+        headers: noCache
+      });
     }
+
+    // -----------------------------------------
+    // 7. RETURN ENGLISH PAGE
+    // -----------------------------------------
 
     return Response.json(
       {
@@ -161,13 +221,16 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   } catch (error) {
-    console.error("M4NA book text error:", error);
+    console.error(
+      "M4NA book text error:",
+      error.message
+    );
 
     return Response.json(
       { error: "Unable to retrieve book text." },
       {
         status: 500,
-        headers: { "Cache-Control": "no-store" }
+        headers: noCache
       }
     );
   }
