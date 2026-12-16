@@ -22,15 +22,13 @@ export async function onRequest(context) {
   }
 
   try {
-    // Generate cryptographically secure OAuth state.
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
 
     const state = Array.from(randomBytes)
-      .map(byte => byte.toString(16).padStart(2, "0"))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("");
 
-    // Build WordPress authorization URL.
     const authorizationUrl = new URL(
       "/wp-json/moserver/authorize",
       wordpressUrl
@@ -44,13 +42,26 @@ export async function onRequest(context) {
       state: state
     }).toString();
 
-    // Store state securely for callback verification.
-    const responseHeaders = new Headers({
-      "Location": authorizationUrl.toString(),
-      "Set-Cookie":
-        `m4na_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600`,
-      "Cache-Control": "no-store"
-    });
+    const cookieValue =
+      "m4na_oauth_state=" + state +
+      "; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600";
+
+    const responseHeaders = new Headers();
+
+    responseHeaders.set(
+      "Location",
+      authorizationUrl.toString()
+    );
+
+    responseHeaders.set(
+      "Set-Cookie",
+      cookieValue
+    );
+
+    responseHeaders.set(
+      "Cache-Control",
+      "no-store"
+    );
 
     return new Response(null, {
       status: 302,
