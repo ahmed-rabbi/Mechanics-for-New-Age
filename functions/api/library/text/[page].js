@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env, params }) {
     if (
       !Number.isInteger(pageNumber) ||
       pageNumber < 1 ||
-      pageNumber > 365
+      pageNumber > 363
     ) {
       return new Response("Page not found.", { status: 404 });
     }
@@ -91,13 +91,13 @@ export async function onRequestGet({ request, env, params }) {
       return unauthorized();
     }
 
-    // Retrieve the private book text, caching it in the existing KV.
-    const cacheKey = "library:text:en:v1";
+    // Retrieve the new 363-page book text from the staging folder.
+    const cacheKey = "library:text:en:363-preview:v1";
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
     if (!bookData) {
       const storagePath =
-        "classical-mechanics-m4na-text/m4na-book-text-en.json";
+        "classical-mechanics-m4na-text-363-staging/m4na-book-text-en.json";
 
       const encodedPath = storagePath
         .split("/")
@@ -115,7 +115,10 @@ export async function onRequestGet({ request, env, params }) {
       );
 
       if (!bookResponse.ok) {
-        console.error("Book text retrieval failed:", bookResponse.status);
+        console.error(
+          "Book text retrieval failed:",
+          bookResponse.status
+        );
 
         return Response.json(
           { error: "Book text is temporarily unavailable." },
@@ -125,7 +128,6 @@ export async function onRequestGet({ request, env, params }) {
 
       bookData = await bookResponse.text();
 
-      // Cache for one hour.
       await env.M4NA_SESSIONS.put(
         cacheKey,
         bookData,
