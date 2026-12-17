@@ -35,6 +35,7 @@ export async function onRequestGet({ request, env, params }) {
 
     // 2. Validate requested page
     const pageNumber = Number(params.page);
+
     const totalAllowedPages = Number(
       env.M4NA_RESEARCH_PAPER_001_PAGES || 23
     );
@@ -77,19 +78,25 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    // Use the same identity method as the working Classical Mechanics API.
-    const userId = session.user?.id;
+    // 5. Use the same WordPress identity as the working English API
+    const wordpressUserId = Number(
+      session.user?.wordpress_user_id || session.user?.id
+    );
 
-    if (!userId) {
+    if (
+      !Number.isSafeInteger(wordpressUserId) ||
+      wordpressUserId <= 0
+    ) {
       return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // 5. Verify active M4NA membership
+    // 6. Verify active M4NA membership
     const profileResponse = await fetch(
       supabaseUrl +
       "/rest/v1/m4na_member_profiles" +
-      "?user_id=eq." + encodeURIComponent(userId) +
-      "&select=user_id,status",
+      "?wordpress_user_id=eq." +
+      encodeURIComponent(wordpressUserId) +
+      "&select=wordpress_user_id,status",
       {
         headers: supabaseHeaders
       }
@@ -101,7 +108,10 @@ export async function onRequestGet({ request, env, params }) {
         profileResponse.status
       );
 
-      return jsonError("Unable to verify your M4NA membership.", 503);
+      return jsonError(
+        "Unable to verify your M4NA membership.",
+        503
+      );
     }
 
     const profiles = await profileResponse.json();
@@ -116,7 +126,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 6. Retrieve cached publication data
+    // 7. Retrieve cached publication data
     const cacheKey = "research-paper-001:en:v1";
 
     let paperData = await env.M4NA_SESSIONS.get(cacheKey);
@@ -136,7 +146,10 @@ export async function onRequestGet({ request, env, params }) {
           storageResponse.status
         );
 
-        return jsonError("Research paper content is unavailable.", 503);
+        return jsonError(
+          "Research paper content is unavailable.",
+          503
+        );
       }
 
       paperData = await storageResponse.text();
@@ -148,7 +161,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 7. Extract requested page text
+    // 8. Extract requested page text
     const data = JSON.parse(paperData);
     const page = data.pages?.[pageNumber - 1];
 
@@ -156,6 +169,7 @@ export async function onRequestGet({ request, env, params }) {
       return new Response("Page not found.", { status: 404 });
     }
 
+    // 9. Return original English text for language conversion
     return Response.json(
       {
         page: pageNumber,
