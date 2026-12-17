@@ -1,76 +1,32 @@
 export async function onRequestGet({ request, env, params }) {
-  const noCache = {
-    "Cache-Control": "no-store"
-  };
+  const noCache = { "Cache-Control": "no-store" };
 
-  const unauthorized = () =>
-    Response.json(
-      {
-        error: "Please sign in with your M4NA account to read this book."
-      },
-      {
-        status: 401,
-        headers: noCache
-      }
-    );
+  const jsonError = (message, status) =>
+    Response.json({ error: message }, { status, headers: noCache });
 
   try {
-    // -----------------------------------------
-    // 1. CHECK LIBRARY CONFIGURATION
-    // -----------------------------------------
-
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
       "";
 
-    if (
-      !env.M4NA_SESSIONS ||
-      !env.SUPABASE_URL ||
-      !supabaseKey
-    ) {
-      return Response.json(
-        { error: "Library service is not configured." },
-        { status: 503, headers: noCache }
-      );
+    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
+      return jsonError("Library service is not configured.", 503);
     }
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+    const supabaseHeaders = { apikey: supabaseKey };
 
-    // New Supabase secret keys are not JWTs.
-    // Legacy service-role JWT keys require Bearer authorization.
-    const supabaseHeaders = {
-      "apikey": supabaseKey
-    };
-
-    if (!env.SUPABASE_SECRET_KEY) {
-      supabaseHeaders["Authorization"] =
-        "Bearer " + supabaseKey;
+    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
+      supabaseHeaders.Authorization = "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
     }
-
-    // -----------------------------------------
-    // 2. VALIDATE PAGE NUMBER
-    // -----------------------------------------
 
     const pageNumber = Number(params.page);
-
-    if (
-      !Number.isInteger(pageNumber) ||
-      pageNumber < 1 ||
-      pageNumber > 363
-    ) {
-      return new Response("Page not found.", {
-        status: 404,
-        headers: noCache
-      });
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 365) {
+      return new Response("Page not found.", { status: 404, headers: noCache });
     }
 
-    // -----------------------------------------
-    // 3. VERIFY EXISTING M4NA SESSION
-    // -----------------------------------------
-
     const cookieHeader = request.headers.get("Cookie") || "";
-
     const sessionCookie = cookieHeader
       .split(";")
       .map(value => value.trim())
@@ -81,67 +37,59 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return unauthorized();
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    const sessionData = await env.M4NA_SESSIONS.get(
-      "session:" + sessionId
-    );
-
+    const sessionData = await env.M4NA_SESSIONS.get("session:" + sessionId);
     if (!sessionData) {
-      return unauthorized();
+      return jsonError("Your M4NA session has expired. Please sign in again.", 401);
     }
 
     const session = JSON.parse(sessionData);
-    const userId = session.user?.id;
+    const wordpressUserId = Number(
+      session.user?.wordpress_user_id || session.user?.id
+    );
 
-    if (!userId) {
-      return unauthorized();
+    if (!Number.isSafeInteger(wordpressUserId) || wordpressUserId <= 0) {
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // -----------------------------------------
-    // 4. VERIFY ACTIVE CENTRAL MEMBERSHIP
-    // -----------------------------------------
-
     const profileResponse = await fetch(
-      `${supabaseUrl}/rest/v1/m4na_member_profiles` +
-      `?user_id=eq.${encodeURIComponent(userId)}` +
-      `&select=user_id,status`,
-      {
-        headers: supabaseHeaders
-      }
+      supabaseUrl +
+      "/rest/v1/m4na_member_profiles" +
+      "?wordpress_user_id=eq." +
+      encodeURIComponent(wordpressUserId) +
+      "&select=wordpress_user_id,status",
+      { headers: supabaseHeaders }
     );
 
     if (!profileResponse.ok) {
       console.error(
-        "M4NA membership verification failed:",
+        "M4NA book membership verification failed:",
         profileResponse.status,
         await profileResponse.text()
       );
-
-      return Response.json(
-        { error: "Unable to verify membership." },
-        { status: 503, headers: noCache }
-      );
+      return jsonError("Unable to verify your M4NA membership.", 503);
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete(
-        "session:" + sessionId
-      );
-
-      return unauthorized();
+      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+      return jsonError("An active M4NA membership is required to read this book.", 401);
     }
 
-    // -----------------------------------------
-    // 5. RETRIEVE BOOK TEXT FROM PRIVATE STORAGE
-    // -----------------------------------------
+    // The two intentionally blank original PDF pages remain addressable.
+    // Cover, certificate and final image page are rendered by the image API.
+    if ([1, 2, 3, 4, 365].includes(pageNumber)) {
+      return Response.json(
+        { pdf_page: pageNumber, text_en: "" },
+        { headers: { ...noCache, "X-Content-Type-Options": "nosniff" } }
+      );
+    }
 
-    const cacheKey = "library:text:en:363-preview:v1";
-
+    const cacheKey = "library:text:en:365-preview:v1";
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
     if (!bookData) {
@@ -154,10 +102,10 @@ export async function onRequestGet({ request, env, params }) {
         .join("/");
 
       const bookResponse = await fetch(
-        `${supabaseUrl}/storage/v1/object/m4na-digital-library/${encodedPath}`,
-        {
-          headers: supabaseHeaders
-        }
+        supabaseUrl +
+        "/storage/v1/object/m4na-digital-library/" +
+        encodedPath,
+        { headers: supabaseHeaders }
       );
 
       if (!bookResponse.ok) {
@@ -166,11 +114,7 @@ export async function onRequestGet({ request, env, params }) {
           bookResponse.status,
           await bookResponse.text()
         );
-
-        return Response.json(
-          { error: "Book text is temporarily unavailable." },
-          { status: 503, headers: noCache }
-        );
+        return jsonError("Book text is temporarily unavailable.", 503);
       }
 
       bookData = await bookResponse.text();
@@ -182,30 +126,22 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // -----------------------------------------
-    // 6. EXTRACT REQUESTED PAGE
-    // -----------------------------------------
-
     const book = JSON.parse(bookData);
-
     if (!Array.isArray(book.pages)) {
       throw new Error("Invalid book text structure.");
     }
 
+    // The JSON records retain original PDF page numbers in pdf_page.
     const page = book.pages.find(
       item => Number(item.pdf_page) === pageNumber
     );
 
     if (!page) {
-      return new Response("Page not found.", {
-        status: 404,
-        headers: noCache
-      });
+      return jsonError(
+        "English text for this original PDF page is not present in the book text file.",
+        404
+      );
     }
-
-    // -----------------------------------------
-    // 7. RETURN ENGLISH PAGE
-    // -----------------------------------------
 
     return Response.json(
       {
@@ -219,19 +155,8 @@ export async function onRequestGet({ request, env, params }) {
         }
       }
     );
-
   } catch (error) {
-    console.error(
-      "M4NA book text error:",
-      error.message
-    );
-
-    return Response.json(
-      { error: "Unable to retrieve book text." },
-      {
-        status: 500,
-        headers: noCache
-      }
-    );
+    console.error("M4NA book text error:", error.message);
+    return jsonError("Unable to retrieve book text.", 500);
   }
 }
