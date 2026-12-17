@@ -1,51 +1,42 @@
 export async function onRequestGet({ request, env, params }) {
-  const unauthorized = () =>
+  const jsonError = (message, status) =>
     Response.json(
-      { error: "Please sign in with your M4NA account to read this book." },
-      {
-        status: 401,
-        headers: { "Cache-Control": "no-store" }
-      }
+      { error: message },
+      { status, headers: { "Cache-Control": "no-store" } }
     );
 
   try {
-    // 1. Support the configured Supabase secret key.
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
       "";
 
     if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
-      return Response.json(
-        { error: "Library service is not configured." },
-        { status: 503 }
-      );
+      return jsonError("Library service is not configured.", 503);
     }
 
-    const supabaseHeaders = {
-      "apikey": supabaseKey
-    };
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+    const supabaseHeaders = { apikey: supabaseKey };
 
-    // Legacy service-role JWT compatibility.
     if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
-      supabaseHeaders["Authorization"] =
+      supabaseHeaders.Authorization =
         "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
     }
 
-    // 2. Validate page number.
     const pageNumber = Number(params.page);
-
-    if (
-      !Number.isInteger(pageNumber) ||
-      pageNumber < 1 ||
-      pageNumber > 363
-    ) {
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 365) {
       return new Response("Page not found.", { status: 404 });
     }
 
-    // 3. Read M4NA session cookie.
-    const cookieHeader = request.headers.get("Cookie") || "";
+    // Original PDF pages 2 and 4 are intentionally blank and have no image.
+    if (pageNumber === 2 || pageNumber === 4) {
+      return new Response("This original book page is intentionally blank.", {
+        status: 404,
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
 
+    const cookieHeader = request.headers.get("Cookie") || "";
     const sessionCookie = cookieHeader
       .split(";")
       .map(value => value.trim())
@@ -56,43 +47,39 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return unauthorized();
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
-    // 4. Verify session in Cloudflare KV.
-    const sessionData = await env.M4NA_SESSIONS.get(
-      "session:" + sessionId
-    );
-
+    const sessionData = await env.M4NA_SESSIONS.get("session:" + sessionId);
     if (!sessionData) {
-      return unauthorized();
+      return jsonError("Your M4NA session has expired. Please sign in again.", 401);
     }
 
     const session = JSON.parse(sessionData);
-    const userId = session.user?.id;
+    const wordpressUserId = Number(
+      session.user?.wordpress_user_id || session.user?.id
+    );
 
-    if (!userId) {
-      return unauthorized();
+    if (!Number.isSafeInteger(wordpressUserId) || wordpressUserId <= 0) {
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
-
-    // 5. Verify active membership in Supabase.
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
     const profileResponse = await fetch(
       supabaseUrl +
       "/rest/v1/m4na_member_profiles" +
-      "?user_id=eq." + encodeURIComponent(userId) +
-      "&select=user_id,status",
-      {
-        headers: supabaseHeaders
-      }
+      "?wordpress_user_id=eq." +
+      encodeURIComponent(wordpressUserId) +
+      "&select=wordpress_user_id,status",
+      { headers: supabaseHeaders }
     );
 
     if (!profileResponse.ok) {
-      return Response.json(
-        { error: "Unable to verify membership." },
-        { status: 503 }
+      console.error(
+        "Book image membership verification failed:",
+        profileResponse.status,
+        await profileResponse.text()
       );
+      return jsonError("Unable to verify your M4NA membership.", 503);
     }
 
     const profiles = await profileResponse.json();
@@ -100,12 +87,16 @@ export async function onRequestGet({ request, env, params }) {
 
     if (!profile || profile.status !== "active") {
       await env.M4NA_SESSIONS.delete("session:" + sessionId);
-      return unauthorized();
+      return jsonError("An active M4NA membership is required to read this book.", 401);
     }
 
-    // 6. Retrieve the replacement photograph from the private bucket.
+    // The stored 363 image files omit only original PDF pages 2 and 4.
+    // Convert the original 365-page PDF number to its stored image number.
+    const storedPageNumber =
+      pageNumber - (pageNumber > 2 ? 1 : 0) - (pageNumber > 4 ? 1 : 0);
+
     const fileName =
-      "page-" + String(pageNumber).padStart(3, "0") + ".jpg";
+      "page-" + String(storedPageNumber).padStart(3, "0") + ".jpg";
 
     const storagePath =
       "classical-mechanics-m4na-363-staging/" + fileName;
@@ -119,43 +110,29 @@ export async function onRequestGet({ request, env, params }) {
       supabaseUrl +
       "/storage/v1/object/m4na-digital-library/" +
       encodedPath,
-      {
-        headers: supabaseHeaders
-      }
+      { headers: supabaseHeaders }
     );
 
     if (!imageResponse.ok) {
       console.error(
         "Book photograph retrieval failed:",
-        imageResponse.status
+        imageResponse.status,
+        await imageResponse.text()
       );
-
-      return new Response("Book photograph unavailable.", {
-        status: 404,
-        headers: { "Cache-Control": "no-store" }
-      });
+      return jsonError("Book photograph unavailable.", 404);
     }
 
-    // 7. Return photograph without exposing credentials.
     return new Response(imageResponse.body, {
       status: 200,
       headers: {
-        "Content-Type": "image/jpeg",
+        "Content-Type": imageResponse.headers.get("Content-Type") || "image/jpeg",
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline"
       }
     });
-
   } catch (error) {
     console.error("M4NA library image error:", error);
-
-    return Response.json(
-      { error: "Unable to display this book page." },
-      {
-        status: 500,
-        headers: { "Cache-Control": "no-store" }
-      }
-    );
+    return jsonError("Unable to display this book page.", 500);
   }
 }
