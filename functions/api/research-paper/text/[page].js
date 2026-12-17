@@ -19,7 +19,10 @@ export async function onRequestGet({ request, env, params }) {
       "";
 
     if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
-      return jsonError("Library service is not configured.", 503);
+      return jsonError(
+        "Library service is not configured.",
+        503
+      );
     }
 
     const supabaseHeaders = {
@@ -45,7 +48,9 @@ export async function onRequestGet({ request, env, params }) {
       pageNumber < 1 ||
       pageNumber > totalAllowedPages
     ) {
-      return new Response("Page not found.", { status: 404 });
+      return new Response("Page not found.", {
+        status: 404
+      });
     }
 
     // 3. Read M4NA session cookie
@@ -61,7 +66,10 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError("Please sign in with your M4NA account.", 401);
+      return jsonError(
+        "Please sign in with your M4NA account.",
+        401
+      );
     }
 
     // 4. Retrieve session from Cloudflare KV
@@ -78,7 +86,8 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    // 5. Use the same WordPress identity as the working English API
+    // 5. Identify the WordPress member
+    // This matches the working English Research Paper API.
     const wordpressUserId = Number(
       session.user?.wordpress_user_id || session.user?.id
     );
@@ -87,7 +96,10 @@ export async function onRequestGet({ request, env, params }) {
       !Number.isSafeInteger(wordpressUserId) ||
       wordpressUserId <= 0
     ) {
-      return jsonError("Please sign in with your M4NA account.", 401);
+      return jsonError(
+        "Please sign in with your M4NA account.",
+        401
+      );
     }
 
     // 6. Verify active M4NA membership
@@ -103,9 +115,12 @@ export async function onRequestGet({ request, env, params }) {
     );
 
     if (!profileResponse.ok) {
+      const errorDetails = await profileResponse.text();
+
       console.error(
         "Research Paper text membership verification failed:",
-        profileResponse.status
+        profileResponse.status,
+        errorDetails
       );
 
       return jsonError(
@@ -118,7 +133,9 @@ export async function onRequestGet({ request, env, params }) {
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete("session:" + sessionId);
+      await env.M4NA_SESSIONS.delete(
+        "session:" + sessionId
+      );
 
       return jsonError(
         "An active M4NA membership is required to read this paper.",
@@ -141,9 +158,12 @@ export async function onRequestGet({ request, env, params }) {
       );
 
       if (!storageResponse.ok) {
+        const storageError = await storageResponse.text();
+
         console.error(
           "Private research storage error:",
-          storageResponse.status
+          storageResponse.status,
+          storageError
         );
 
         return jsonError(
@@ -157,19 +177,24 @@ export async function onRequestGet({ request, env, params }) {
       await env.M4NA_SESSIONS.put(
         cacheKey,
         paperData,
-        { expirationTtl: 900 }
+        {
+          expirationTtl: 900
+        }
       );
     }
 
     // 8. Extract requested page text
     const data = JSON.parse(paperData);
+
     const page = data.pages?.[pageNumber - 1];
 
     if (!page) {
-      return new Response("Page not found.", { status: 404 });
+      return new Response("Page not found.", {
+        status: 404
+      });
     }
 
-    // 9. Return original English text for language conversion
+    // 9. Return original English text for translation
     return Response.json(
       {
         page: pageNumber,
@@ -186,8 +211,14 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   } catch (error) {
-    console.error("M4NA research text error:", error);
+    console.error(
+      "M4NA research text error:",
+      error
+    );
 
-    return jsonError("Unable to retrieve research text.", 500);
+    return jsonError(
+      "Unable to retrieve research text.",
+      500
+    );
   }
 }
