@@ -1,5 +1,4 @@
 export async function onRequest({ request, env }) {
-
   const noCache = {
     "Cache-Control": "no-store"
   };
@@ -11,18 +10,9 @@ export async function onRequest({ request, env }) {
     );
   }
 
-  const supabaseKey =
-    env.SUPABASE_SECRET_KEY ||
-    env.SUPABASE_SERVICE_ROLE_KEY ||
-    "";
-
-  if (
-    !env.SUPABASE_URL ||
-    !env.SUPABASE_PUBLISHABLE_KEY ||
-    !supabaseKey
-  ) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
     return Response.json(
-      { error: "Registration is not configured." },
+      { error: "Registration service is unavailable." },
       { status: 503, headers: noCache }
     );
   }
@@ -47,9 +37,7 @@ export async function onRequest({ request, env }) {
 
     if (!displayName || !email || !password) {
       return Response.json(
-        {
-          error: "Display name, email and password are required."
-        },
+        { error: "Display name, email and password are required." },
         { status: 400, headers: noCache }
       );
     }
@@ -75,38 +63,34 @@ export async function onRequest({ request, env }) {
       );
     }
 
+    // Only permit known M4NA website origins.
+    const requestUrl = new URL(request.url);
+
+    const allowedHosts = [
+      "classical-book-363-preview.m4na-research.pages.dev",
+      "m4na-research.pages.dev",
+      "mechanicsfornewage.com",
+      "www.mechanicsfornewage.com"
+    ];
+
+    if (!allowedHosts.includes(requestUrl.hostname)) {
+      return Response.json(
+        { error: "Registration origin is not permitted." },
+        { status: 403, headers: noCache }
+      );
+    }
+
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
     const verificationUrl =
-      "https://m4na-research.pages.dev/auth/verify";
+      requestUrl.origin + "/auth/verify";
 
-    // -----------------------------------------
-    // SUPABASE ADMIN DATABASE HEADERS
-    // -----------------------------------------
-
-    const adminHeaders = {
-      "apikey": supabaseKey,
-      "Accept": "application/json"
-    };
-
-    // Legacy JWT keys require Bearer authorization.
-    // New Supabase secret keys must not be used as Bearer JWTs.
-    if (!env.SUPABASE_SECRET_KEY) {
-      adminHeaders["Authorization"] =
-        "Bearer " + supabaseKey;
-    }
-
-    // -----------------------------------------
-    // 1. CREATE CENTRAL SUPABASE ACCOUNT
-    // -----------------------------------------
-
-    const signupUrl =
-  supabaseUrl +
-  "/auth/v1/signup?redirect_to=" +
-  encodeURIComponent(verificationUrl);
-
-const signupResponse = await fetch(
-  signupUrl,
+    // Create the Supabase account.
+    // Email confirmation remains mandatory.
+    const signupResponse = await fetch(
+      supabaseUrl +
+      "/auth/v1/signup?redirect_to=" +
+      encodeURIComponent(verificationUrl),
       {
         method: "POST",
         headers: {
@@ -126,6 +110,11 @@ const signupResponse = await fetch(
     const signupData = await signupResponse.json();
 
     if (!signupResponse.ok) {
+      console.error(
+        "M4NA Supabase registration error:",
+        signupData.code || signupData.error_code || "Unknown error"
+      );
+
       return Response.json(
         {
           error:
@@ -141,123 +130,21 @@ const signupResponse = await fetch(
       );
     }
 
-    const userId = signupData.user?.id;
-
-    // Supabase may not return a user ID when email
-    // confirmation is required or the account already exists.
-    if (!userId) {
-      return Response.json(
-        {
-          success: true,
-          message:
-            "Registration submitted. Please check your email for verification."
-        },
-        {
-          status: 200,
-          headers: noCache
-        }
-      );
-    }
-
-    // -----------------------------------------
-    // 2. CHECK EXISTING CENTRAL MEMBER PROFILE
-    // -----------------------------------------
-
-    const existingResponse = await fetch(
-      `${supabaseUrl}/rest/v1/m4na_member_profiles` +
-      `?user_id=eq.${encodeURIComponent(userId)}` +
-      `&select=user_id,status`,
-      {
-        headers: adminHeaders
-      }
-    );
-
-    if (!existingResponse.ok) {
-      console.error(
-        "M4NA existing profile check failed:",
-        await existingResponse.text()
-      );
-
-      return Response.json(
-        { error: "Unable to verify your member profile." },
-        { status: 500, headers: noCache }
-      );
-    }
-
-    const existingProfiles = await existingResponse.json();
-
-    if (existingProfiles.length > 0) {
-      const existingProfile = existingProfiles[0];
-
-      // Never reactivate suspended or banned members.
-      if (existingProfile.status !== "active") {
-        return Response.json(
-          {
-            error:
-              "This M4NA account is not currently permitted to register or sign in."
-          },
-          { status: 403, headers: noCache }
-        );
-      }
-
-      return Response.json(
-        {
-          success: true,
-          message:
-            "Registration submitted. Please check your email for verification."
-        },
-        { status: 200, headers: noCache }
-      );
-    }
-
-    // -----------------------------------------
-    // 3. CREATE CENTRAL MEMBER PROFILE
-    // -----------------------------------------
-
-    const profileResponse = await fetch(
-      `${supabaseUrl}/rest/v1/m4na_member_profiles`,
-      {
-        method: "POST",
-        headers: {
-          ...adminHeaders,
-          "Content-Type": "application/json",
-          "Prefer": "return=minimal"
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          display_name: displayName,
-          email: email,
-          status: "active"
-        })
-      }
-    );
-
-    if (!profileResponse.ok) {
-      console.error(
-        "M4NA profile creation failed:",
-        await profileResponse.text()
-      );
-
-      return Response.json(
-        {
-          error:
-            "Your account was created, but profile setup needs administrator attention."
-        },
-        { status: 500, headers: noCache }
-      );
-    }
-
-    // -----------------------------------------
-    // 4. REGISTRATION SUCCESS
-    // -----------------------------------------
+    // IMPORTANT:
+    // Do not create an active member profile here.
+    // Do not create a member session here.
+    // Both happen only after successful email verification.
 
     return Response.json(
       {
         success: true,
         message:
-          "Registration successful. Please check your email and verify your address before signing in."
+          "Your registration has been submitted. Please check your email and verify your address before signing in."
       },
-      { status: 201, headers: noCache }
+      {
+        status: 200,
+        headers: noCache
+      }
     );
 
   } catch (error) {
@@ -267,8 +154,14 @@ const signupResponse = await fetch(
     );
 
     return Response.json(
-      { error: "An unexpected registration error occurred." },
-      { status: 500, headers: noCache }
+      {
+        error:
+          "An unexpected registration error occurred. Please try again."
+      },
+      {
+        status: 500,
+        headers: noCache
+      }
     );
   }
 }
