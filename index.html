@@ -902,19 +902,8 @@ document.getElementById("year").textContent =
 </script>
 <script>
 document.addEventListener("DOMContentLoaded", async function () {
-
     const navLinks = document.getElementById("navLinks");
-
     if (!navLinks) return;
-
-    const accountLink = document.createElement("a");
-
-    accountLink.id = "m4naAccountLink";
-    accountLink.textContent = "Sign In";
-    accountLink.href = "/auth/login";
-    accountLink.style.fontWeight = "bold";
-
-    navLinks.appendChild(accountLink);
 
     try {
         const response = await fetch("/auth/me", {
@@ -924,27 +913,39 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         const data = await response.json();
 
-        if (data.authenticated) {
+        const accountLink = document.createElement("a");
+        accountLink.id = "m4naAccountLink";
+        accountLink.style.fontWeight = "bold";
 
+        if (data.authenticated) {
             accountLink.textContent =
                 data.user.name || "My Account";
-
-            accountLink.href = "#";
+            accountLink.href = "/dashboard";
+            navLinks.appendChild(accountLink);
 
             const logoutLink = document.createElement("a");
-
             logoutLink.id = "m4naLogoutLink";
             logoutLink.textContent = "Sign Out";
             logoutLink.href = "/auth/logout";
             logoutLink.style.fontWeight = "bold";
-
             navLinks.appendChild(logoutLink);
+
+        } else {
+            accountLink.textContent = "Sign In";
+            accountLink.href = "/login";
+            navLinks.appendChild(accountLink);
+
+            const registerLink = document.createElement("a");
+            registerLink.id = "m4naRegisterLink";
+            registerLink.textContent = "Create Account";
+            registerLink.href = "/register";
+            registerLink.style.fontWeight = "bold";
+            navLinks.appendChild(registerLink);
         }
 
     } catch (error) {
         console.error("M4NA account check failed:", error);
     }
-
 });
 </script>
 </body>
