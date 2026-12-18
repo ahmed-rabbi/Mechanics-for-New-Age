@@ -1,5 +1,4 @@
 export async function onRequest({ request, env }) {
-
   if (request.method !== "POST") {
     return Response.json(
       { error: "Method not allowed." },
@@ -7,10 +6,7 @@ export async function onRequest({ request, env }) {
     );
   }
 
-  if (
-    !env.SUPABASE_URL ||
-    !env.SUPABASE_PUBLISHABLE_KEY
-  ) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
     return Response.json(
       { error: "Email confirmation is not configured." },
       { status: 503 }
@@ -18,6 +14,25 @@ export async function onRequest({ request, env }) {
   }
 
   try {
+    const requestUrl = new URL(request.url);
+
+    const allowedHosts = [
+      "classical-book-363-preview.m4na-research.pages.dev",
+      "m4na-research.pages.dev",
+      "mechanicsfornewage.com",
+      "www.mechanicsfornewage.com"
+    ];
+
+    if (
+      requestUrl.protocol !== "https:" ||
+      !allowedHosts.includes(requestUrl.hostname)
+    ) {
+      return Response.json(
+        { error: "This website is not authorized." },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     const email =
@@ -32,8 +47,7 @@ export async function onRequest({ request, env }) {
       );
     }
 
-    const supabaseUrl =
-      env.SUPABASE_URL.replace(/\/+$/, "");
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
     const response = await fetch(
       `${supabaseUrl}/auth/v1/resend`,
@@ -41,14 +55,13 @@ export async function onRequest({ request, env }) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "apikey": env.SUPABASE_PUBLISHABLE_KEY
+          apikey: env.SUPABASE_PUBLISHABLE_KEY
         },
         body: JSON.stringify({
           type: "signup",
-          email: email,
+          email,
           options: {
-            emailRedirectTo:
-              "https://m4na-research.pages.dev/auth/verify"
+            emailRedirectTo: `${requestUrl.origin}/auth/verify`
           }
         })
       }
@@ -82,7 +95,6 @@ export async function onRequest({ request, env }) {
     );
 
   } catch (error) {
-
     console.error(
       "M4NA confirmation resend error:",
       error.message
