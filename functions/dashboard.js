@@ -108,15 +108,17 @@ export async function onRequest({ request, env }) {
   }
 
   if (!eligibilityResponse.ok) {
-    console.error(
-      "WordPress eligibility service returned:",
-      eligibilityResponse.status
-    );
+  const status = eligibilityResponse.status;
 
-    return errorResponse(
-      "Unable to verify your member account. Please try again later."
-    );
-  }
+  console.error(
+    "WordPress eligibility service returned:",
+    status
+  );
+
+  return errorResponse(
+    `WordPress verification failed. HTTP status: ${status}`
+  );
+}
 
   let eligibility;
 
