@@ -23,14 +23,11 @@ export async function onRequestGet({ request, env, params }) {
       apikey: supabaseKey
     };
 
-    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
-      supabaseHeaders.Authorization =
-        "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!env.SUPABASE_SECRET_KEY) {
+      supabaseHeaders.Authorization = "Bearer " + supabaseKey;
     }
 
-    // Corrected Classical Mechanics PDF: 363 pages.
     const TOTAL_PAGES = 363;
-
     const pageNumber = Number(params.page);
 
     if (
@@ -38,15 +35,10 @@ export async function onRequestGet({ request, env, params }) {
       pageNumber < 1 ||
       pageNumber > TOTAL_PAGES
     ) {
-      return new Response("Page not found.", {
-        status: 404,
-        headers: noCache
-      });
+      return jsonError("Page not found.", 404);
     }
 
-    // --------------------------------------------------
-    // 1. M4NA SESSION VERIFICATION
-    // --------------------------------------------------
+    // 1. VERIFY M4NA SESSION
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -60,10 +52,7 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError(
-        "Please sign in with your M4NA account.",
-        401
-      );
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
     const sessionData = await env.M4NA_SESSIONS.get(
@@ -79,31 +68,27 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    const wordpressUserId = Number(
-      session.user?.wordpress_user_id ||
-      session.user?.id
-    );
+    // The central login stores the Supabase UUID in user.id.
+    const userId = session.user?.id;
 
     if (
-      !Number.isSafeInteger(wordpressUserId) ||
-      wordpressUserId <= 0
+      typeof userId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
     ) {
       return jsonError(
-        "Please sign in with your M4NA account.",
+        "Your M4NA session identity is invalid. Please sign in again.",
         401
       );
     }
 
-    // --------------------------------------------------
-    // 2. ACTIVE MEMBERSHIP VERIFICATION
-    // --------------------------------------------------
+    // 2. VERIFY ACTIVE CENTRAL MEMBERSHIP
 
     const profileResponse = await fetch(
       supabaseUrl +
         "/rest/v1/m4na_member_profiles" +
-        "?wordpress_user_id=eq." +
-        encodeURIComponent(wordpressUserId) +
-        "&select=wordpress_user_id,status",
+        "?user_id=eq." +
+        encodeURIComponent(userId) +
+        "&select=user_id,status",
       {
         headers: supabaseHeaders
       }
@@ -111,7 +96,7 @@ export async function onRequestGet({ request, env, params }) {
 
     if (!profileResponse.ok) {
       console.error(
-        "M4NA book membership verification failed:",
+        "M4NA membership verification failed:",
         profileResponse.status,
         await profileResponse.text()
       );
@@ -126,22 +111,13 @@ export async function onRequestGet({ request, env, params }) {
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete(
-        "session:" + sessionId
-      );
-
       return jsonError(
         "An active M4NA membership is required to read this book.",
-        401
+        403
       );
     }
 
-    // --------------------------------------------------
-    // 3. IMAGE-ONLY PDF PAGES
-    // --------------------------------------------------
-
-    // These pages contain images rather than extracted text.
-    // The separate image API must supply their images.
+    // 3. IMAGE-ONLY PAGES
 
     if ([1, 2, 363].includes(pageNumber)) {
       return Response.json(
@@ -149,21 +125,13 @@ export async function onRequestGet({ request, env, params }) {
           pdf_page: pageNumber,
           text_en: ""
         },
-        {
-          headers: {
-            ...noCache,
-            "X-Content-Type-Options": "nosniff"
-          }
-        }
+        { headers: noCache }
       );
     }
 
-    // --------------------------------------------------
-    // 4. LOAD CLASSICAL MECHANICS TEXT DATASET
-    // --------------------------------------------------
+    // 4. LOAD TEXT DATASET
 
-    const cacheKey =
-      "library:text:en:363-preview:v1";
+    const cacheKey = "library:text:en:363-preview:v1";
 
     let bookData = await env.M4NA_SESSIONS.get(cacheKey);
 
@@ -203,15 +171,11 @@ export async function onRequestGet({ request, env, params }) {
       await env.M4NA_SESSIONS.put(
         cacheKey,
         bookData,
-        {
-          expirationTtl: 3600
-        }
+        { expirationTtl: 3600 }
       );
     }
 
-    // --------------------------------------------------
-    // 5. VALIDATE THE 363-PAGE DATASET
-    // --------------------------------------------------
+    // 5. VALIDATE DATASET
 
     const book = JSON.parse(bookData);
 
@@ -219,14 +183,10 @@ export async function onRequestGet({ request, env, params }) {
       !Array.isArray(book.pages) ||
       Number(book.source_pdf_pages) !== TOTAL_PAGES
     ) {
-      throw new Error(
-        "Invalid Classical Mechanics 363-page dataset."
-      );
+      throw new Error("Invalid 363-page book dataset.");
     }
 
-    // --------------------------------------------------
-    // 6. FIND THE REQUESTED ORIGINAL PDF PAGE
-    // --------------------------------------------------
+    // 6. RETURN REQUESTED PAGE
 
     const page = book.pages.find(
       item => Number(item.pdf_page) === pageNumber
@@ -234,7 +194,7 @@ export async function onRequestGet({ request, env, params }) {
 
     if (!page) {
       return jsonError(
-        "English text for this original PDF page is not present in the book text file.",
+        "English text for this page is not present in the dataset.",
         404
       );
     }
@@ -253,10 +213,7 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   } catch (error) {
-    console.error(
-      "M4NA book text error:",
-      error.message
-    );
+    console.error("M4NA book text error:", error.message);
 
     return jsonError(
       "Unable to retrieve book text.",
