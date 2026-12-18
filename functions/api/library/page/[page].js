@@ -25,9 +25,8 @@ export async function onRequestGet({ request, env, params }) {
       apikey: supabaseKey
     };
 
-    if (!env.SUPABASE_SECRET_KEY && env.SUPABASE_SERVICE_ROLE_KEY) {
-      supabaseHeaders.Authorization =
-        "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!env.SUPABASE_SECRET_KEY) {
+      supabaseHeaders.Authorization = "Bearer " + supabaseKey;
     }
 
     const TOTAL_PAGES = 363;
@@ -39,26 +38,20 @@ export async function onRequestGet({ request, env, params }) {
       pageNumber < 1 ||
       pageNumber > TOTAL_PAGES
     ) {
-      return new Response("Page not found.", {
-        status: 404,
-        headers: noCache
-      });
+      return jsonError("Page not found.", 404);
     }
 
-    // Only PDF pages 1, 2 and 363 are image-only.
+    // Only these PDF pages contain image-only content.
     const imageOnlyPages = [1, 2, 363];
 
     if (!imageOnlyPages.includes(pageNumber)) {
-      return new Response(
+      return jsonError(
         "This page does not contain an image-only book page.",
-        {
-          status: 404,
-          headers: noCache
-        }
+        404
       );
     }
 
-    // 1. M4NA SESSION VERIFICATION
+    // 1. VERIFY M4NA SESSION
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -72,10 +65,7 @@ export async function onRequestGet({ request, env, params }) {
       : "";
 
     if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError(
-        "Please sign in with your M4NA account.",
-        401
-      );
+      return jsonError("Please sign in with your M4NA account.", 401);
     }
 
     const sessionData = await env.M4NA_SESSIONS.get(
@@ -91,29 +81,27 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    const wordpressUserId = Number(
-      session.user?.wordpress_user_id ||
-      session.user?.id
-    );
+    // Use the Supabase UUID created by auth/complete.js.
+    const userId = session.user?.id;
 
     if (
-      !Number.isSafeInteger(wordpressUserId) ||
-      wordpressUserId <= 0
+      typeof userId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
     ) {
       return jsonError(
-        "Please sign in with your M4NA account.",
+        "Your M4NA session identity is invalid. Please sign in again.",
         401
       );
     }
 
-    // 2. ACTIVE MEMBERSHIP VERIFICATION
+    // 2. VERIFY ACTIVE CENTRAL MEMBERSHIP
 
     const profileResponse = await fetch(
       supabaseUrl +
         "/rest/v1/m4na_member_profiles" +
-        "?wordpress_user_id=eq." +
-        encodeURIComponent(wordpressUserId) +
-        "&select=wordpress_user_id,status",
+        "?user_id=eq." +
+        encodeURIComponent(userId) +
+        "&select=user_id,status",
       {
         headers: supabaseHeaders
       }
@@ -136,21 +124,13 @@ export async function onRequestGet({ request, env, params }) {
     const profile = profiles[0];
 
     if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete(
-        "session:" + sessionId
-      );
-
       return jsonError(
         "An active M4NA membership is required to read this book.",
-        401
+        403
       );
     }
 
-    // 3. ORIGINAL PDF PAGE TO IMAGE FILE MAPPING
-
-    // Original PDF page 1   -> page-001.jpg
-    // Original PDF page 2   -> page-002.jpg
-    // Original PDF page 363 -> page-363.jpg
+    // 3. MAP ORIGINAL PDF PAGES TO STORED IMAGES
 
     const imagePageMap = {
       1: 1,
@@ -174,7 +154,7 @@ export async function onRequestGet({ request, env, params }) {
       .map(encodeURIComponent)
       .join("/");
 
-    // 4. RETRIEVE IMAGE FROM SUPABASE STORAGE
+    // 4. RETRIEVE IMAGE
 
     const imageResponse = await fetch(
       supabaseUrl +
