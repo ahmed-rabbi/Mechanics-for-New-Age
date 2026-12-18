@@ -14,7 +14,7 @@ export async function onRequest({ request, env }) {
 
   function redirectToLogin(clearCookie = false) {
     const headers = {
-      "Location": loginUrl.toString(),
+      Location: loginUrl.toString(),
       "Cache-Control": "no-store"
     };
 
@@ -23,34 +23,30 @@ export async function onRequest({ request, env }) {
         "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
     }
 
-    return new Response(null, {
-      status: 302,
-      headers
-    });
+    return new Response(null, { status: 302, headers });
   }
 
   if (!sessionId || !/^[a-f0-9]{64}$/.test(sessionId)) {
     return redirectToLogin();
   }
 
- const supabaseSecretKey =
-  env.SUPABASE_SECRET_KEY ||
-  env.SUPABASE_SERVICE_ROLE_KEY ||
-  "";
+  const supabaseSecretKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    "";
 
-if (
-  !env.M4NA_SESSIONS ||
-  !env.SUPABASE_URL ||
-  !env.SUPABASE_PUBLISHABLE_KEY ||
-  !supabaseSecretKey
-) {
+  if (
+    !env.M4NA_SESSIONS ||
+    !env.SUPABASE_URL ||
+    !supabaseSecretKey
+  ) {
     return new Response("M4NA authentication service is unavailable.", {
-      status: 503
+      status: 503,
+      headers: { "Cache-Control": "no-store" }
     });
   }
 
   try {
-    // Retrieve the central M4NA session.
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
     );
@@ -67,26 +63,26 @@ if (
       return redirectToLogin(true);
     }
 
-    // Verify the member's current status in Supabase.
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
     const profileUrl =
-  supabaseUrl +
-  "/rest/v1/m4na_member_profiles" +
-  "?user_id=eq." + encodeURIComponent(user.id) +
-  "&select=user_id,display_name,email,status";
+      supabaseUrl +
+      "/rest/v1/m4na_member_profiles" +
+      "?user_id=eq." + encodeURIComponent(user.id) +
+      "&select=user_id,display_name,email,status";
 
-const profileResponse = await fetch(
-  profileUrl,
-  {
-    headers: {
-  "apikey": supabaseSecretKey,
-  ...(env.SUPABASE_SECRET_KEY
-    ? {}
-    : { "Authorization": "Bearer " + supabaseSecretKey })
-}
-  }
-);
+    const profileHeaders = {
+      apikey: supabaseSecretKey
+    };
+
+    if (!env.SUPABASE_SECRET_KEY) {
+      profileHeaders.Authorization =
+        "Bearer " + supabaseSecretKey;
+    }
+
+    const profileResponse = await fetch(profileUrl, {
+      headers: profileHeaders
+    });
 
     if (!profileResponse.ok) {
       console.error(
@@ -96,24 +92,20 @@ const profileResponse = await fetch(
 
       return new Response("Unable to verify your member account.", {
         status: 503,
-        headers: {
-          "Cache-Control": "no-store"
-        }
+        headers: { "Cache-Control": "no-store" }
       });
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
-    // Reject suspended, banned, or removed members.
     if (!profile || profile.status !== "active") {
       await env.M4NA_SESSIONS.delete("session:" + sessionId);
       return redirectToLogin(true);
     }
 
-    // Use the latest central member information.
     function escapeHTML(value) {
-      return String(value || "").replace(/[&<>"']/g, function (char) {
+      return String(value || "").replace(/[&<>"']/g, function(char) {
         return {
           "&": "&amp;",
           "<": "&lt;",
@@ -262,27 +254,52 @@ header p {
   text-decoration: underline;
 }
 
-.actions {
-  margin-top: 35px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.form-input {
+  display: block;
+  width: 100%;
+  max-width: 450px;
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #ccd5bd;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.form-input:focus {
+  outline: 2px solid #8da653;
+  border-color: #52652f;
 }
 
 .button {
   display: inline-block;
   padding: 13px 22px;
+  border: none;
   border-radius: 6px;
   background: #52652f;
   color: white;
   text-decoration: none;
   font-weight: bold;
+  cursor: pointer;
 }
 
 .button.secondary {
   background: white;
   color: #52652f;
   border: 1px solid #9aab75;
+}
+
+.message {
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  margin-top: 35px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 footer {
@@ -330,12 +347,31 @@ footer {
     <p><strong>Email:</strong> ${memberEmail}</p>
 
     <span class="status">● Account Session Active</span>
+
     <br><br>
 
-    <a href="https://mechanicsfornewage.com/my-account/edit-account/"
-       style="color:#637c35; font-weight:bold; text-decoration:none;">
-       Edit My Profile →
-    </a>
+    <h3>Update Display Name</h3>
+
+    <form id="profileForm">
+      <label for="displayName">Display Name</label>
+
+      <input
+        class="form-input"
+        id="displayName"
+        name="display_name"
+        type="text"
+        value="${memberName}"
+        minlength="2"
+        maxlength="80"
+        required
+      >
+
+      <button class="button" type="submit">
+        Update Profile
+      </button>
+
+      <p id="profileMessage" class="message" role="status"></p>
+    </form>
   </section>
 
   <h2 class="section-title">My Workspace</h2>
@@ -371,13 +407,52 @@ footer {
 
     <div class="card">
       <h3>Account Settings</h3>
+
       <p>
-        Manage your central M4NA member account
-        and password.
+        Change your M4NA account password securely.
       </p>
-      <a href="https://mechanicsfornewage.com/my-account/edit-account/">
-        Change Password →
-      </a>
+
+      <form id="passwordForm">
+
+        <label for="currentPassword">Current Password</label>
+
+        <input
+          class="form-input"
+          type="password"
+          id="currentPassword"
+          autocomplete="current-password"
+          required
+        >
+
+        <label for="newPassword">New Password</label>
+
+        <input
+          class="form-input"
+          type="password"
+          id="newPassword"
+          autocomplete="new-password"
+          minlength="8"
+          required
+        >
+
+        <label for="confirmPassword">Confirm New Password</label>
+
+        <input
+          class="form-input"
+          type="password"
+          id="confirmPassword"
+          autocomplete="new-password"
+          minlength="8"
+          required
+        >
+
+        <button class="button" type="submit">
+          Change Password
+        </button>
+
+        <p id="passwordMessage" class="message" role="status"></p>
+
+      </form>
     </div>
 
   </section>
@@ -394,6 +469,103 @@ footer {
   <br><br>
   Redefining the Foundations of Mechanics &amp; Cosmology
 </footer>
+
+<script>
+document.getElementById("profileForm").addEventListener(
+  "submit",
+  async function(event) {
+    event.preventDefault();
+
+    const message = document.getElementById("profileMessage");
+    const button = this.querySelector("button");
+
+    button.disabled = true;
+    message.textContent = "Updating profile...";
+
+    try {
+      const response = await fetch("/auth/update-profile", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          display_name: document.getElementById("displayName").value.trim()
+        })
+      });
+
+      const data = await response.json();
+
+      message.textContent = data.message || data.error ||
+        "Unable to update profile.";
+
+      if (response.ok) {
+        setTimeout(() => location.reload(), 1000);
+      }
+
+    } catch (error) {
+      message.textContent = "Unable to update your profile. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+);
+
+document.getElementById("passwordForm").addEventListener(
+  "submit",
+  async function(event) {
+    event.preventDefault();
+
+    const message = document.getElementById("passwordMessage");
+    const button = this.querySelector("button");
+
+    const currentPassword =
+      document.getElementById("currentPassword").value;
+
+    const newPassword =
+      document.getElementById("newPassword").value;
+
+    const confirmPassword =
+      document.getElementById("confirmPassword").value;
+
+    if (newPassword !== confirmPassword) {
+      message.textContent = "The new passwords do not match.";
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Changing password...";
+
+    try {
+      const response = await fetch("/auth/change-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword
+        })
+      });
+
+      const data = await response.json();
+
+      message.textContent = data.message || data.error ||
+        "Unable to change password.";
+
+      if (response.ok) {
+        this.reset();
+      }
+
+    } catch (error) {
+      message.textContent = "Unable to change your password. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+);
+</script>
 
 </body>
 </html>`;
@@ -417,4 +589,3 @@ footer {
     });
   }
 }
-
