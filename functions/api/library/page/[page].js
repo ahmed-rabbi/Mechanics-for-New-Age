@@ -30,7 +30,6 @@ export async function onRequestGet({ request, env, params }) {
         "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY;
     }
 
-    // Corrected original PDF: 363 pages.
     const TOTAL_PAGES = 363;
 
     const pageNumber = Number(params.page);
@@ -59,9 +58,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // --------------------------------------------------
     // 1. M4NA SESSION VERIFICATION
-    // --------------------------------------------------
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -109,9 +106,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // --------------------------------------------------
     // 2. ACTIVE MEMBERSHIP VERIFICATION
-    // --------------------------------------------------
 
     const profileResponse = await fetch(
       supabaseUrl +
@@ -151,19 +146,16 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // --------------------------------------------------
-    // 3. MAP ORIGINAL PDF PAGE TO IMAGE FILE
-    // --------------------------------------------------
+    // 3. ORIGINAL PDF PAGE TO IMAGE FILE MAPPING
 
-    // Expected image files:
-    // page-001.jpg = original PDF page 1
-    // page-002.jpg = original PDF page 2
-    // page-003.jpg = original PDF page 363
+    // Original PDF page 1   -> page-001.jpg
+    // Original PDF page 2   -> page-002.jpg
+    // Original PDF page 363 -> page-363.jpg
 
     const imagePageMap = {
       1: 1,
       2: 2,
-      363: 3
+      363: 363
     };
 
     const storedPageNumber = imagePageMap[pageNumber];
@@ -182,9 +174,7 @@ export async function onRequestGet({ request, env, params }) {
       .map(encodeURIComponent)
       .join("/");
 
-    // --------------------------------------------------
     // 4. RETRIEVE IMAGE FROM SUPABASE STORAGE
-    // --------------------------------------------------
 
     const imageResponse = await fetch(
       supabaseUrl +
@@ -197,7 +187,7 @@ export async function onRequestGet({ request, env, params }) {
 
     if (!imageResponse.ok) {
       console.error(
-        "Book photograph retrieval failed:",
+        "Book image retrieval failed:",
         imageResponse.status,
         await imageResponse.text()
       );
@@ -208,9 +198,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // --------------------------------------------------
     // 5. RETURN IMAGE
-    // --------------------------------------------------
 
     return new Response(imageResponse.body, {
       status: 200,
