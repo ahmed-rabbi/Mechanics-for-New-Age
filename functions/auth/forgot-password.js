@@ -17,8 +17,27 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    const allowedHosts = [
+      "classical-book-363-preview.m4na-research.pages.dev",
+      "m4na-research.pages.dev",
+      "mechanicsfornewage.com",
+      "www.mechanicsfornewage.com"
+    ];
+
+    const requestUrl = new URL(request.url);
+
+    if (
+      requestUrl.protocol !== "https:" ||
+      !allowedHosts.includes(requestUrl.hostname)
+    ) {
+      return Response.json(
+        { error: "Invalid authentication website." },
+        { status: 400 }
+      );
+    }
+
     const redirectTo =
-      "https://m4na-research.pages.dev/reset-password";
+      `${requestUrl.origin}/reset-password`;
 
     const response = await fetch(
       env.SUPABASE_URL +
