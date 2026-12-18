@@ -1,11 +1,11 @@
-```javascript
 export async function onRequest(context) {
   const { request, env } = context;
 
   const wordpressUrl = "https://mechanicsfornewage.com";
   const clientId = env.MINIORANGE_CLIENT_ID;
+
   const redirectUri =
-    "https://m4na-research.pages.dev/auth/callback";
+    "https://classical-book-363-preview.m4na-research.pages.dev/auth/callback";
 
   const noCache = {
     "Cache-Control": "no-store"
@@ -83,4 +83,3 @@ export async function onRequest(context) {
     );
   }
 }
-```
