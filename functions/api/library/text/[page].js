@@ -38,7 +38,7 @@ export async function onRequestGet({ request, env, params }) {
       return jsonError("Page not found.", 404);
     }
 
-    // 1. VERIFY M4NA SESSION
+    // 1. READ AND VALIDATE M4NA SESSION COOKIE
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -47,13 +47,50 @@ export async function onRequestGet({ request, env, params }) {
       .map(value => value.trim())
       .find(value => value.startsWith("m4na_session="));
 
-    const sessionId = sessionCookie
-      ? sessionCookie.substring("m4na_session=".length)
-      : "";
+    let sessionId = "";
 
-    if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError("Please sign in with your M4NA account.", 401);
+    if (sessionCookie) {
+      let rawValue = sessionCookie.substring(
+        "m4na_session=".length
+      ).trim();
+
+      // Support URL-encoded cookie values.
+      try {
+        rawValue = decodeURIComponent(rawValue);
+      } catch {
+        return jsonError(
+          "Your M4NA session cookie is invalid. Please sign in again.",
+          401
+        );
+      }
+
+      // Support cookie values enclosed in quotation marks.
+      if (
+        rawValue.length >= 2 &&
+        rawValue.startsWith('"') &&
+        rawValue.endsWith('"')
+      ) {
+        rawValue = rawValue.slice(1, -1);
+      }
+
+      sessionId = rawValue;
     }
+
+    // Validate a safe session identifier.
+    // The actual session must also exist in M4NA_SESSIONS.
+    if (
+      typeof sessionId !== "string" ||
+      sessionId.length < 20 ||
+      sessionId.length > 256 ||
+      !/^[a-zA-Z0-9._~-]+$/.test(sessionId)
+    ) {
+      return jsonError(
+        "Please sign in with your M4NA account.",
+        401
+      );
+    }
+
+    // 2. VERIFY STORED SESSION
 
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
@@ -68,7 +105,6 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    // The central login stores the Supabase UUID in user.id.
     const userId = session.user?.id;
 
     if (
@@ -81,7 +117,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 2. VERIFY ACTIVE CENTRAL MEMBERSHIP
+    // 3. VERIFY ACTIVE CENTRAL MEMBERSHIP
 
     const profileResponse = await fetch(
       supabaseUrl +
@@ -117,7 +153,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 3. IMAGE-ONLY PAGES
+    // 4. IMAGE-ONLY PAGES
 
     if ([1, 2, 363].includes(pageNumber)) {
       return Response.json(
@@ -129,7 +165,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 4. LOAD TEXT DATASET
+    // 5. LOAD EXISTING TEXT DATASET
 
     const cacheKey = "library:text:en:363-preview:v1";
 
@@ -175,7 +211,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 5. VALIDATE DATASET
+    // 6. VALIDATE DATASET
 
     const book = JSON.parse(bookData);
 
@@ -186,7 +222,7 @@ export async function onRequestGet({ request, env, params }) {
       throw new Error("Invalid 363-page book dataset.");
     }
 
-    // 6. RETURN REQUESTED PAGE
+    // 7. RETURN REQUESTED PAGE
 
     const page = book.pages.find(
       item => Number(item.pdf_page) === pageNumber
