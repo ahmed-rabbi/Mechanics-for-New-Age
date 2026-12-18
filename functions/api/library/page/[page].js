@@ -10,13 +10,23 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   try {
+    // 1. CHECK REQUIRED CONFIGURATION
+
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
       "";
 
-    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
-      return jsonError("Library service is not configured.", 503);
+    if (
+      !env.M4NA_SESSIONS ||
+      !env.SUPABASE_URL ||
+      !supabaseKey ||
+      !env.M4NA_WP_VERIFICATION_SECRET
+    ) {
+      return jsonError(
+        "Library service is not configured.",
+        503
+      );
     }
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
@@ -30,7 +40,6 @@ export async function onRequestGet({ request, env, params }) {
     }
 
     const TOTAL_PAGES = 363;
-
     const pageNumber = Number(params.page);
 
     if (
@@ -41,7 +50,8 @@ export async function onRequestGet({ request, env, params }) {
       return jsonError("Page not found.", 404);
     }
 
-    // Only these PDF pages contain image-only content.
+    // 2. CHECK IMAGE-ONLY PAGES
+
     const imageOnlyPages = [1, 2, 363];
 
     if (!imageOnlyPages.includes(pageNumber)) {
@@ -51,7 +61,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 1. VERIFY M4NA SESSION
+    // 3. READ M4NA SESSION COOKIE
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -60,13 +70,38 @@ export async function onRequestGet({ request, env, params }) {
       .map(value => value.trim())
       .find(value => value.startsWith("m4na_session="));
 
-    const sessionId = sessionCookie
-      ? sessionCookie.substring("m4na_session=".length)
-      : "";
-
-    if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-      return jsonError("Please sign in with your M4NA account.", 401);
+    if (!sessionCookie) {
+      return jsonError(
+        "Please sign in with your M4NA account.",
+        401
+      );
     }
+
+    let sessionId = sessionCookie
+      .substring("m4na_session=".length)
+      .trim();
+
+    try {
+      sessionId = decodeURIComponent(sessionId);
+    } catch {
+      return jsonError(
+        "Your M4NA session cookie is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    if (
+      sessionId.length < 20 ||
+      sessionId.length > 256 ||
+      !/^[a-zA-Z0-9._~-]+$/.test(sessionId)
+    ) {
+      return jsonError(
+        "Your M4NA session is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    // 4. VERIFY STORED WORDPRESS SESSION
 
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
@@ -81,12 +116,9 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    // Use the Supabase UUID created by auth/complete.js.
-    const userId = session.user?.id;
-
     if (
-      typeof userId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+      !session.user ||
+      session.auth_provider !== "wordpress"
     ) {
       return jsonError(
         "Your M4NA session identity is invalid. Please sign in again.",
@@ -94,43 +126,62 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 2. VERIFY ACTIVE CENTRAL MEMBERSHIP
+    const email = String(session.user.email || "")
+      .trim()
+      .toLowerCase();
 
-    const profileResponse = await fetch(
-      supabaseUrl +
-        "/rest/v1/m4na_member_profiles" +
-        "?user_id=eq." +
-        encodeURIComponent(userId) +
-        "&select=user_id,status",
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return jsonError(
+        "Your M4NA account email is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    // 5. VERIFY CURRENT WORDPRESS / WPForo ELIGIBILITY
+
+    const eligibilityResponse = await fetch(
+      "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
-        headers: supabaseHeaders
+        method: "POST",
+        headers: {
+          "Authorization":
+            "Bearer " + env.M4NA_WP_VERIFICATION_SECRET,
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ email })
       }
     );
 
-    if (!profileResponse.ok) {
+    if (!eligibilityResponse.ok) {
       console.error(
-        "Book image membership verification failed:",
-        profileResponse.status,
-        await profileResponse.text()
+        "Book image WordPress eligibility service returned:",
+        eligibilityResponse.status
       );
 
       return jsonError(
-        "Unable to verify your M4NA membership.",
+        "Unable to verify your M4NA membership. Please try again later.",
         503
       );
     }
 
-    const profiles = await profileResponse.json();
-    const profile = profiles[0];
+    const eligibility = await eligibilityResponse.json();
 
-    if (!profile || profile.status !== "active") {
+    if (
+      eligibility.eligible !== true ||
+      !eligibility.user
+    ) {
       return jsonError(
-        "An active M4NA membership is required to read this book.",
+        "An active, email-verified M4NA membership is required to read this book.",
         403
       );
     }
 
-    // 3. MAP ORIGINAL PDF PAGES TO STORED IMAGES
+    // 6. MAP ORIGINAL PDF PAGES TO EXISTING STORED IMAGES
 
     const imagePageMap = {
       1: 1,
@@ -154,7 +205,7 @@ export async function onRequestGet({ request, env, params }) {
       .map(encodeURIComponent)
       .join("/");
 
-    // 4. RETRIEVE IMAGE
+    // 7. RETRIEVE EXISTING IMAGE
 
     const imageResponse = await fetch(
       supabaseUrl +
@@ -178,7 +229,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 5. RETURN IMAGE
+    // 8. RETURN IMAGE
 
     return new Response(imageResponse.body, {
       status: 200,
