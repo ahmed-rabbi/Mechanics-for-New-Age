@@ -1,3 +1,4 @@
+```javascript
 export async function onRequestGet() {
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -20,8 +21,8 @@ header p{margin:0;color:#e1e9d6}
 .two-pages{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .reading-panel{min-width:0;min-height:65vh;background:#fff;border:1px solid #dce4d3;border-radius:9px;overflow-wrap:anywhere}
 .panel-heading{background:#e8eee0;color:#344b2c;font-weight:bold;padding:14px;border-bottom:1px solid #dce4d3;text-align:center}
-.panel-content{padding:22px;white-space:pre-wrap;line-height:1.85;font-size:16px;overflow-wrap:anywhere;min-height:55vh}
-.panel-content img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.panel-content{padding:22px;white-space:pre-wrap;line-height:1.85;font-size:16px;overflow-wrap:anywhere;min-height:55vh;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none}
+.panel-content img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px}
 button{border:0;border-radius:6px;padding:12px 19px;background:#526b35;color:#fff;font-size:15px;cursor:pointer}
 button:hover{background:#3e5428}
@@ -475,6 +476,7 @@ www.mechanicsfornewage.com
     }
   });
 
+  // Preserve left/right arrow navigation.
   document.addEventListener("keydown", event => {
 
     if (event.target === pageNumber) return;
@@ -488,11 +490,102 @@ www.mechanicsfornewage.com
     }
   });
 
+  // Check whether a selection belongs to either reading panel.
+  function selectionIsInsideReader() {
+
+    const selection = window.getSelection();
+
+    if (!selection || selection.rangeCount === 0) {
+      return false;
+    }
+
+    const node = selection.anchorNode;
+
+    if (!node) return false;
+
+    const element =
+      node.nodeType === Node.ELEMENT_NODE
+        ? node
+        : node.parentElement;
+
+    return !!(
+      element &&
+      element.closest &&
+      element.closest(".reading-panel")
+    );
+  }
+
+  // Disable right-click inside the reading panels.
   document.addEventListener("contextmenu", event => {
     if (event.target.closest(".reading-panel")) {
       event.preventDefault();
     }
-  });
+  }, true);
+
+  // Prevent text selection inside the reading panels.
+  document.addEventListener("selectstart", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
+    }
+  }, true);
+
+  // Prevent copying text from the reading panels.
+  document.addEventListener("copy", event => {
+    if (
+      event.target.closest(".reading-panel") ||
+      selectionIsInsideReader()
+    ) {
+      event.preventDefault();
+    }
+  }, true);
+
+  // Prevent cutting text from the reading panels.
+  document.addEventListener("cut", event => {
+    if (
+      event.target.closest(".reading-panel") ||
+      selectionIsInsideReader()
+    ) {
+      event.preventDefault();
+    }
+  }, true);
+
+  // Prevent dragging text or images from the reading panels.
+  document.addEventListener("dragstart", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
+    }
+  }, true);
+
+  // Block common browser shortcuts used to copy, save,
+  // view source, or print the reader.
+  document.addEventListener("keydown", event => {
+
+    const key = event.key.toLowerCase();
+    const modifier = event.ctrlKey || event.metaKey;
+
+    if (!modifier) return;
+
+    // These shortcuts are blocked throughout the reader page.
+    if (["p", "s", "u"].includes(key)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+
+    // Copy and cut are blocked when the selection is
+    // inside either reading panel.
+    if (
+      ["c", "x"].includes(key) &&
+      (
+        event.target.closest?.(".reading-panel") ||
+        selectionIsInsideReader()
+      )
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+
+  }, true);
 
   async function verifyAndStart() {
 
@@ -573,3 +666,4 @@ async>
     }
   });
 }
+```
