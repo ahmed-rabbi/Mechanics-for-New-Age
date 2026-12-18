@@ -6,8 +6,9 @@ export async function onRequestGet({ request, env }) {
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
-  const redirectUri =
-    "https://classical-book-363-preview.m4na-research.pages.dev/auth/callback";
+  // Use exactly the same hostname that initiated login.
+  const currentUrl = new URL(request.url);
+  const redirectUri = `${currentUrl.origin}/auth/callback`;
 
   const loginUrl = "/login";
 
@@ -42,11 +43,9 @@ export async function onRequestGet({ request, env }) {
       return fail("M4NA authentication is not fully configured.");
     }
 
-    const url = new URL(request.url);
-
-    const code = url.searchParams.get("code");
-    const returnedState = url.searchParams.get("state");
-    const oauthError = url.searchParams.get("error");
+    const code = currentUrl.searchParams.get("code");
+    const returnedState = currentUrl.searchParams.get("state");
+    const oauthError = currentUrl.searchParams.get("error");
 
     if (oauthError) {
       return fail("WordPress authentication was not completed.");
@@ -56,7 +55,6 @@ export async function onRequestGet({ request, env }) {
       return fail("The authentication response is incomplete.");
     }
 
-    // Read the original OAuth state cookie.
     const cookieHeader = request.headers.get("Cookie") || "";
 
     const stateCookie = cookieHeader
@@ -68,16 +66,16 @@ export async function onRequestGet({ request, env }) {
       ? stateCookie.substring("m4na_oauth_state=".length)
       : "";
 
-    // Validate OAuth state.
     if (
       !originalState ||
       originalState.length !== returnedState.length ||
+      !/^[a-f0-9]{64}$/i.test(returnedState) ||
       originalState !== returnedState
     ) {
       return fail("Your authentication session expired or could not be verified.");
     }
 
-    // Exchange authorization code for access token.
+    // Exchange authorization code.
     const tokenResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/moserver/token",
       {
@@ -97,7 +95,7 @@ export async function onRequestGet({ request, env }) {
     );
 
     if (!tokenResponse.ok) {
-      console.error("M4NA OAuth token exchange failed:", tokenResponse.status);
+      console.error("M4NA token exchange failed:", tokenResponse.status);
       return fail("WordPress could not complete the authentication exchange.");
     }
 
@@ -107,7 +105,7 @@ export async function onRequestGet({ request, env }) {
       return fail("WordPress did not return a valid access token.");
     }
 
-    // Retrieve the authenticated WordPress identity.
+    // Retrieve authenticated WordPress identity.
     const profileResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/moserver/resource",
       {
@@ -119,7 +117,7 @@ export async function onRequestGet({ request, env }) {
     );
 
     if (!profileResponse.ok) {
-      console.error("M4NA UserInfo request failed:", profileResponse.status);
+      console.error("M4NA profile request failed:", profileResponse.status);
       return fail("Unable to retrieve your WordPress account information.");
     }
 
@@ -133,15 +131,14 @@ export async function onRequestGet({ request, env }) {
       return fail("WordPress did not provide a valid member email address.");
     }
 
-    // Independently verify current WordPress/wpForo eligibility.
+    // Verify current WordPress membership eligibility.
     const eligibilityResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization":
-            `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`
+          "Authorization": `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`
         },
         body: JSON.stringify({ email })
       }
@@ -149,10 +146,9 @@ export async function onRequestGet({ request, env }) {
 
     if (!eligibilityResponse.ok) {
       console.error(
-        "M4NA membership verification rejected:",
+        "M4NA eligibility check failed:",
         eligibilityResponse.status
       );
-
       return fail("Your WordPress membership is not currently eligible for reader access.");
     }
 
@@ -162,7 +158,7 @@ export async function onRequestGet({ request, env }) {
       return fail("Your WordPress membership is not currently eligible for reader access.");
     }
 
-    // Create a new secure reader session.
+    // Generate secure M4NA session.
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
 
@@ -183,25 +179,26 @@ export async function onRequestGet({ request, env }) {
     await env.M4NA_SESSIONS.put(
       "session:" + sessionId,
       JSON.stringify(sessionData),
-      {
-        expirationTtl: 604800
-      }
+      { expirationTtl: 604800 }
     );
 
-    // Establish the M4NA session.
+    // Clear OAuth state and establish M4NA session.
+    const headers = new Headers(noCache);
+
+    headers.set("Location", "/dashboard");
+    headers.append("Set-Cookie", clearStateCookie);
+    headers.append(
+      "Set-Cookie",
+      `m4na_session=${sessionId}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`
+    );
+
     return new Response(null, {
       status: 302,
-      headers: {
-        ...noCache,
-        "Location": "/dashboard",
-        "Set-Cookie":
-          `m4na_session=${sessionId}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`
-      }
+      headers
     });
 
   } catch (error) {
     console.error("M4NA OAuth callback error:", error);
-
     return fail("An unexpected authentication error occurred. Please try again.");
   }
 }
