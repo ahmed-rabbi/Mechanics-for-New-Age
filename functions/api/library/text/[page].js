@@ -8,13 +8,23 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   try {
+    // 1. CHECK REQUIRED CONFIGURATION
+
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
       "";
 
-    if (!env.M4NA_SESSIONS || !env.SUPABASE_URL || !supabaseKey) {
-      return jsonError("Library service is not configured.", 503);
+    if (
+      !env.M4NA_SESSIONS ||
+      !env.SUPABASE_URL ||
+      !supabaseKey ||
+      !env.M4NA_WP_VERIFICATION_SECRET
+    ) {
+      return jsonError(
+        "Library service is not configured.",
+        503
+      );
     }
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
@@ -38,7 +48,7 @@ export async function onRequestGet({ request, env, params }) {
       return jsonError("Page not found.", 404);
     }
 
-    // 1. READ AND VALIDATE M4NA SESSION COOKIE
+    // 2. READ M4NA SESSION COOKIE
 
     const cookieHeader = request.headers.get("Cookie") || "";
 
@@ -47,50 +57,38 @@ export async function onRequestGet({ request, env, params }) {
       .map(value => value.trim())
       .find(value => value.startsWith("m4na_session="));
 
-    let sessionId = "";
-
-    if (sessionCookie) {
-      let rawValue = sessionCookie.substring(
-        "m4na_session=".length
-      ).trim();
-
-      // Support URL-encoded cookie values.
-      try {
-        rawValue = decodeURIComponent(rawValue);
-      } catch {
-        return jsonError(
-          "Your M4NA session cookie is invalid. Please sign in again.",
-          401
-        );
-      }
-
-      // Support cookie values enclosed in quotation marks.
-      if (
-        rawValue.length >= 2 &&
-        rawValue.startsWith('"') &&
-        rawValue.endsWith('"')
-      ) {
-        rawValue = rawValue.slice(1, -1);
-      }
-
-      sessionId = rawValue;
-    }
-
-    // Validate a safe session identifier.
-    // The actual session must also exist in M4NA_SESSIONS.
-    if (
-      typeof sessionId !== "string" ||
-      sessionId.length < 20 ||
-      sessionId.length > 256 ||
-      !/^[a-zA-Z0-9._~-]+$/.test(sessionId)
-    ) {
+    if (!sessionCookie) {
       return jsonError(
         "Please sign in with your M4NA account.",
         401
       );
     }
 
-    // 2. VERIFY STORED SESSION
+    let sessionId = sessionCookie
+      .substring("m4na_session=".length)
+      .trim();
+
+    try {
+      sessionId = decodeURIComponent(sessionId);
+    } catch {
+      return jsonError(
+        "Your M4NA session cookie is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    if (
+      sessionId.length < 20 ||
+      sessionId.length > 256 ||
+      !/^[a-zA-Z0-9._~-]+$/.test(sessionId)
+    ) {
+      return jsonError(
+        "Your M4NA session is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    // 3. VERIFY STORED WORDPRESS SESSION
 
     const sessionData = await env.M4NA_SESSIONS.get(
       "session:" + sessionId
@@ -105,11 +103,9 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
-    const userId = session.user?.id;
-
     if (
-      typeof userId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+      !session.user ||
+      session.auth_provider !== "wordpress"
     ) {
       return jsonError(
         "Your M4NA session identity is invalid. Please sign in again.",
@@ -117,43 +113,62 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 3. VERIFY ACTIVE CENTRAL MEMBERSHIP
+    const email = String(session.user.email || "")
+      .trim()
+      .toLowerCase();
 
-    const profileResponse = await fetch(
-      supabaseUrl +
-        "/rest/v1/m4na_member_profiles" +
-        "?user_id=eq." +
-        encodeURIComponent(userId) +
-        "&select=user_id,status",
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return jsonError(
+        "Your M4NA account email is invalid. Please sign in again.",
+        401
+      );
+    }
+
+    // 4. VERIFY CURRENT WORDPRESS / WPForo ELIGIBILITY
+
+    const eligibilityResponse = await fetch(
+      "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
-        headers: supabaseHeaders
+        method: "POST",
+        headers: {
+          "Authorization":
+            "Bearer " + env.M4NA_WP_VERIFICATION_SECRET,
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ email })
       }
     );
 
-    if (!profileResponse.ok) {
+    if (!eligibilityResponse.ok) {
       console.error(
-        "M4NA membership verification failed:",
-        profileResponse.status,
-        await profileResponse.text()
+        "WordPress eligibility service returned:",
+        eligibilityResponse.status
       );
 
       return jsonError(
-        "Unable to verify your M4NA membership.",
+        "Unable to verify your M4NA membership. Please try again later.",
         503
       );
     }
 
-    const profiles = await profileResponse.json();
-    const profile = profiles[0];
+    const eligibility = await eligibilityResponse.json();
 
-    if (!profile || profile.status !== "active") {
+    if (
+      eligibility.eligible !== true ||
+      !eligibility.user
+    ) {
       return jsonError(
-        "An active M4NA membership is required to read this book.",
+        "An active, email-verified M4NA membership is required to read this book.",
         403
       );
     }
 
-    // 4. IMAGE-ONLY PAGES
+    // 5. IMAGE-ONLY PAGES
 
     if ([1, 2, 363].includes(pageNumber)) {
       return Response.json(
@@ -165,7 +180,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 5. LOAD EXISTING TEXT DATASET
+    // 6. LOAD EXISTING TEXT DATASET
 
     const cacheKey = "library:text:en:363-preview:v1";
 
@@ -211,7 +226,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 6. VALIDATE DATASET
+    // 7. VALIDATE EXISTING DATASET
 
     const book = JSON.parse(bookData);
 
@@ -222,7 +237,7 @@ export async function onRequestGet({ request, env, params }) {
       throw new Error("Invalid 363-page book dataset.");
     }
 
-    // 7. RETURN REQUESTED PAGE
+    // 8. RETURN REQUESTED PAGE
 
     const page = book.pages.find(
       item => Number(item.pdf_page) === pageNumber
@@ -249,7 +264,10 @@ export async function onRequestGet({ request, env, params }) {
     );
 
   } catch (error) {
-    console.error("M4NA book text error:", error.message);
+    console.error(
+      "M4NA book text error:",
+      error.message
+    );
 
     return jsonError(
       "Unable to retrieve book text.",
