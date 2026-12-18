@@ -24,241 +24,552 @@ header p{margin:0;color:#e1e9d6}
 .panel-content img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px}
 button{border:0;border-radius:6px;padding:12px 19px;background:#526b35;color:#fff;font-size:15px;cursor:pointer}
-button:hover{background:#3e5428}button:disabled{opacity:.45;cursor:not-allowed}
+button:hover{background:#3e5428}
+button:disabled{opacity:.45;cursor:not-allowed}
 .page-input{width:75px;padding:11px;border:1px solid #bdc8b3;border-radius:6px;font-size:15px;text-align:center}
 .page-info{text-align:center;margin-top:15px;color:#53634a;line-height:1.6}
 #languageDock{position:fixed;right:16px;bottom:16px;z-index:1000;background:#344b2c;color:#fff;padding:10px 12px;border-radius:10px;box-shadow:0 3px 14px #0004;display:flex;flex-direction:column;gap:6px;font-size:13px}
 #languageSelect{max-width:190px;padding:8px;border-radius:6px;border:1px solid #bdc8b3;background:#fff;color:#263421}
 footer{text-align:center;padding:25px 10px;color:#65745a;font-size:13px}
-@media(max-width:700px){.container{padding:0 8px}.reader{padding:9px}.two-pages{gap:8px}.panel-heading{padding:10px 5px;font-size:13px}.panel-content{padding:12px 9px;font-size:13px;line-height:1.7}.reading-panel{min-height:65vh}.book-title h2{font-size:19px}header h1{font-size:21px}button{padding:10px 13px}#languageDock{right:8px;bottom:8px}}
+@media(max-width:700px){
+.container{padding:0 8px}
+.reader{padding:9px}
+.two-pages{gap:8px}
+.panel-heading{padding:10px 5px;font-size:13px}
+.panel-content{padding:12px 9px;font-size:13px;line-height:1.7}
+.reading-panel{min-height:65vh}
+.book-title h2{font-size:19px}
+header h1{font-size:21px}
+button{padding:10px 13px}
+#languageDock{right:8px;bottom:8px}
+}
 @media print{body{display:none!important}}
 </style>
 </head>
+
 <body>
-<header><h1>MECHANICS FOR NEW AGE (M4NA)</h1><p>Digital Scientific Research Reader</p></header>
+
+<header>
+<h1>MECHANICS FOR NEW AGE (M4NA)</h1>
+<p>Digital Scientific Research Reader</p>
+</header>
+
 <main class="container">
+
 <section class="book-title">
 <h2>THEORIES &amp; ELABORATIONS OF M4NA CLASSICAL MECHANICS</h2>
 <p>Shah Ahmed Fazley Rabbi, BAM, ndc</p>
 </section>
+
 <section class="reader">
-<div class="page-heading" id="pageHeading">Verifying your M4NA membership...</div>
+
+<div class="page-heading" id="pageHeading">
+Verifying your M4NA membership...
+</div>
+
 <div class="two-pages">
+
 <section class="reading-panel">
 <div class="panel-heading">ORIGINAL — ENGLISH</div>
-<div class="panel-content" id="englishText">Verifying membership...</div>
-</section>
-<section class="reading-panel">
-<div class="panel-heading" id="translationHeading">TRANSLATED VERSION</div>
-<div class="panel-content" id="translatedText">Preparing reader...</div>
-</section>
+<div class="panel-content" id="englishText">
+Verifying membership...
 </div>
+</section>
+
+<section class="reading-panel">
+<div class="panel-heading" id="translationHeading">
+TRANSLATED VERSION
+</div>
+<div class="panel-content" id="translatedText">
+Preparing reader...
+</div>
+</section>
+
+</div>
+
 <div class="controls">
 <button id="previous" disabled>← Previous</button>
-<label>Page <input class="page-input" id="pageNumber" type="number" min="1" max="365" value="1"> of 365</label>
+
+<label>
+Page
+<input class="page-input" id="pageNumber"
+type="number" min="1" max="363" value="1">
+of 363
+</label>
+
 <button id="go">Go</button>
 <button id="next" disabled>Next →</button>
 </div>
-<div class="page-info" id="pageInfo">Loading book...</div>
+
+<div class="page-info" id="pageInfo">
+Loading book...
+</div>
+
 </section>
 </main>
+
 <div id="languageDock">
 <label for="languageSelect">Reading language</label>
 <select id="languageSelect">
-<option value="en">English</option><option value="bn">বাংলা (Bengali)</option>
-<option value="ar">العربية (Arabic)</option><option value="hi">हिन्दी (Hindi)</option>
-<option value="id">Indonesian</option><option value="pt">Português</option>
-<option value="ru">Русский</option><option value="es">Español</option>
-<option value="fr">Français</option><option value="de">Deutsch</option>
+<option value="en">English</option>
+<option value="bn">বাংলা (Bengali)</option>
+<option value="ar">العربية (Arabic)</option>
+<option value="hi">हिन्दी (Hindi)</option>
+<option value="id">Indonesian</option>
+<option value="pt">Português</option>
+<option value="ru">Русский</option>
+<option value="es">Español</option>
+<option value="fr">Français</option>
+<option value="de">Deutsch</option>
 </select>
 </div>
-<footer>MECHANICS FOR NEW AGE (M4NA)<br>www.mechanicsfornewage.com</footer>
+
+<footer>
+MECHANICS FOR NEW AGE (M4NA)<br>
+www.mechanicsfornewage.com
+</footer>
+
 <script>
 (() => {
-  const totalPages=365;
-  const imagePages=new Set([1,3,365]);
-  const blankPages=new Set([2,4]);
-  const englishText=document.getElementById("englishText");
-  const translatedText=document.getElementById("translatedText");
-  const pageHeading=document.getElementById("pageHeading");
-  const translationHeading=document.getElementById("translationHeading");
-  const pageNumber=document.getElementById("pageNumber");
-  const pageInfo=document.getElementById("pageInfo");
-  const previous=document.getElementById("previous");
-  const next=document.getElementById("next");
-  const go=document.getElementById("go");
-  const languageSelect=document.getElementById("languageSelect");
-  let currentPage=1,selectedLanguage="en",authenticated=false,requestNumber=0;
-  const pageTexts=new Map(),translations=new Map();
-  const languageNames={en:"English",bn:"বাংলা (Bengali)",ar:"العربية (Arabic)",hi:"हिन्दी (Hindi)",id:"Indonesian",pt:"Português",ru:"Русский",es:"Español",fr:"Français",de:"Deutsch"};
 
-  function updateControls(){
-    pageNumber.value=currentPage;
-    previous.disabled=currentPage<=1;
-    next.disabled=currentPage>=totalPages;
-    pageHeading.textContent="M4NA CLASSICAL MECHANICS — PAGE "+currentPage+" OF "+totalPages;
-    pageInfo.textContent="Page "+currentPage+" of "+totalPages;
+  // Corrected original PDF: 363 pages.
+  const totalPages = 363;
+
+  // Only these three pages contain images instead of extracted text.
+  const imagePages = new Set([1, 2, 363]);
+
+  const englishText = document.getElementById("englishText");
+  const translatedText = document.getElementById("translatedText");
+  const pageHeading = document.getElementById("pageHeading");
+  const translationHeading = document.getElementById("translationHeading");
+  const pageNumber = document.getElementById("pageNumber");
+  const pageInfo = document.getElementById("pageInfo");
+  const previous = document.getElementById("previous");
+  const next = document.getElementById("next");
+  const go = document.getElementById("go");
+  const languageSelect = document.getElementById("languageSelect");
+
+  let currentPage = 1;
+  let selectedLanguage = "en";
+  let authenticated = false;
+  let requestNumber = 0;
+
+  const pageTexts = new Map();
+  const translations = new Map();
+
+  const languageNames = {
+    en:"English",
+    bn:"বাংলা (Bengali)",
+    ar:"العربية (Arabic)",
+    hi:"हिन्दी (Hindi)",
+    id:"Indonesian",
+    pt:"Português",
+    ru:"Русский",
+    es:"Español",
+    fr:"Français",
+    de:"Deutsch"
+  };
+
+  function updateControls() {
+    pageNumber.value = currentPage;
+    pageNumber.max = totalPages;
+
+    previous.disabled = currentPage <= 1;
+    next.disabled = currentPage >= totalPages;
+
+    pageHeading.textContent =
+      "M4NA CLASSICAL MECHANICS — PAGE " +
+      currentPage + " OF " + totalPages;
+
+    pageInfo.textContent =
+      "Page " + currentPage + " of " + totalPages;
   }
 
-  function showMessage(message,signIn=false){
-    englishText.textContent=message;
-    translatedText.textContent="";
-    translationHeading.textContent="TRANSLATED VERSION";
-    if(signIn){
-      const link=document.createElement("a");
-      link.href="/login?return_to=%2Flibrary";
-      link.textContent="Sign in to your M4NA account";
+  function showMessage(message, signIn = false) {
+    englishText.textContent = message;
+    translatedText.textContent = "";
+    translationHeading.textContent = "TRANSLATED VERSION";
+
+    if (signIn) {
+      const link = document.createElement("a");
+
+      link.href = "/login?return_to=%2Flibrary";
+      link.textContent = "Sign in to your M4NA account";
+
       translatedText.appendChild(link);
     }
   }
 
-  function showBlankPage(){
-    englishText.replaceChildren();
-    translatedText.replaceChildren();
-    translationHeading.textContent="INTENTIONALLY BLANK";
-    englishText.setAttribute("aria-label","Original PDF page intentionally blank");
-    translatedText.setAttribute("aria-label","Translated page intentionally blank");
-  }
+  function showBookImage(number, requestId) {
 
-  function showBookImage(number,requestId){
     englishText.replaceChildren();
     translatedText.replaceChildren();
-    translationHeading.textContent=number===1?"BOOK COVER":number===3?"COPYRIGHT REGISTRATION CERTIFICATE":"FINAL BOOK PAGE";
-    const imageUrl="/api/library/page/"+number;
-    const alt=number===1?"M4NA Classical Mechanics book cover":number===3?"M4NA copyright registration certificate":"M4NA Classical Mechanics final page";
-    for(const target of [englishText,translatedText]){
-      const img=document.createElement("img");
-      img.src=imageUrl;img.alt=alt;img.draggable=false;
-      img.addEventListener("error",()=>{
-        if(requestId===requestNumber)target.textContent="The original page image could not be loaded. Please try again.";
+
+    let heading = "BOOK IMAGE";
+
+    if (number === 1) {
+      heading = "BOOK COVER";
+    } else if (number === 363) {
+      heading = "FINAL BOOK PAGE";
+    }
+
+    translationHeading.textContent = heading;
+
+    const imageUrl = "/api/library/page/" + number;
+
+    const alt =
+      number === 1
+        ? "M4NA Classical Mechanics book cover"
+        : number === 363
+          ? "M4NA Classical Mechanics final page"
+          : "M4NA Classical Mechanics image page";
+
+    for (const target of [englishText, translatedText]) {
+
+      const img = document.createElement("img");
+
+      img.src = imageUrl;
+      img.alt = alt;
+      img.draggable = false;
+
+      img.addEventListener("error", () => {
+        if (requestId === requestNumber) {
+          target.textContent =
+            "The original page image could not be loaded. Please try again.";
+        }
       });
+
       target.appendChild(img);
     }
   }
 
-  async function translateText(text,language,page,requestId){
-    if(!text)return "";
-    const key=page+":"+language;
-    if(translations.has(key))return translations.get(key);
-    const chunks=text.match(/[\\s\\S]{1,3000}/g)||[];
-    const results=[];
-    for(const chunk of chunks){
-      const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl="+encodeURIComponent(language)+"&dt=t&q="+encodeURIComponent(chunk);
-      const response=await fetch(url);
-      if(!response.ok)throw new Error("Translation service unavailable.");
-      const data=await response.json();
-      results.push(Array.isArray(data[0])?data[0].map(item=>item[0]||"").join(""):"");
+  async function translateText(text, language, page, requestId) {
+
+    if (!text) return "";
+
+    const key = page + ":" + language;
+
+    if (translations.has(key)) {
+      return translations.get(key);
     }
-    const result=results.join("");
-    if(requestId===requestNumber)translations.set(key,result);
+
+    const chunks = text.match(/[\\s\\S]{1,3000}/g) || [];
+    const results = [];
+
+    for (const chunk of chunks) {
+
+      const url =
+        "https://translate.googleapis.com/translate_a/single" +
+        "?client=gtx&sl=en&tl=" +
+        encodeURIComponent(language) +
+        "&dt=t&q=" +
+        encodeURIComponent(chunk);
+
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error("Translation service unavailable.");
+      }
+
+      const data = await response.json();
+
+      results.push(
+        Array.isArray(data[0])
+          ? data[0].map(item => item[0] || "").join("")
+          : ""
+      );
+    }
+
+    const result = results.join("");
+
+    if (requestId === requestNumber) {
+      translations.set(key, result);
+    }
+
     return result;
   }
 
-  async function displayTranslation(text,page,requestId){
-    translationHeading.textContent=selectedLanguage==="en"?"ENGLISH":languageNames[selectedLanguage]||"TRANSLATED VERSION";
-    if(selectedLanguage==="en"){translatedText.textContent=text||"No English text is available for this page.";return;}
-    translatedText.textContent="Preparing translation...";
-    try{
-      const result=await translateText(text,selectedLanguage,page,requestId);
-      if(requestId!==requestNumber)return;
-      translatedText.textContent=result||"No translation is required for this page.";
-    }catch(error){
-      if(requestId!==requestNumber)return;
-      translatedText.textContent="Translation is temporarily unavailable. Please try again.";
-    }
-  }
+  async function displayTranslation(text, page, requestId) {
 
-  async function loadPage(number){
-    if(!authenticated)return;
-    const requestId=++requestNumber;
-    currentPage=number;updateControls();
-    if(blankPages.has(number)){showBlankPage();return;}
-    if(imagePages.has(number)){showBookImage(number,requestId);return;}
-    translationHeading.textContent="TRANSLATED VERSION";
-    englishText.textContent="Loading English text...";
-    translatedText.textContent="Preparing translation...";
-    try{
-      let text;
-      if(pageTexts.has(number)){text=pageTexts.get(number);}
-      else{
-        const response=await fetch("/api/library/text/"+number,{credentials:"same-origin",cache:"no-store"});
-        if(response.status===401){authenticated=false;showMessage("Your M4NA membership session has expired. Please sign in again.",true);return;}
-        if(!response.ok)throw new Error("Unable to retrieve book page.");
-        const data=await response.json();
-        text=data.text_en||"";
-        pageTexts.set(number,text);
-      }
-      if(requestId!==requestNumber)return;
-      englishText.textContent=text||"No English text is available for this page.";
-      await displayTranslation(text,number,requestId);
-    }catch(error){
-      if(requestId!==requestNumber)return;
-      englishText.textContent="Unable to retrieve this page. Please try again.";
-      translatedText.textContent="Translation is unavailable.";
-    }
-  }
+    translationHeading.textContent =
+      selectedLanguage === "en"
+        ? "ENGLISH"
+        : languageNames[selectedLanguage] || "TRANSLATED VERSION";
 
-  function goToPage(number){
-    if(!Number.isInteger(number)||number<1||number>totalPages){
-      pageInfo.textContent="Enter a page number between 1 and 365.";
+    if (selectedLanguage === "en") {
+      translatedText.textContent =
+        text || "No English text is available for this page.";
       return;
     }
+
+    translatedText.textContent = "Preparing translation...";
+
+    try {
+
+      const result = await translateText(
+        text,
+        selectedLanguage,
+        page,
+        requestId
+      );
+
+      if (requestId !== requestNumber) return;
+
+      translatedText.textContent =
+        result || "No translation is required for this page.";
+
+    } catch (error) {
+
+      if (requestId !== requestNumber) return;
+
+      translatedText.textContent =
+        "Translation is temporarily unavailable. Please try again.";
+    }
+  }
+
+  async function loadPage(number) {
+
+    if (!authenticated) return;
+
+    const requestId = ++requestNumber;
+
+    currentPage = number;
+    updateControls();
+
+    if (imagePages.has(number)) {
+      showBookImage(number, requestId);
+      return;
+    }
+
+    translationHeading.textContent = "TRANSLATED VERSION";
+
+    englishText.textContent = "Loading English text...";
+    translatedText.textContent = "Preparing translation...";
+
+    try {
+
+      let text;
+
+      if (pageTexts.has(number)) {
+
+        text = pageTexts.get(number);
+
+      } else {
+
+        const response = await fetch(
+          "/api/library/text/" + number,
+          {
+            credentials: "same-origin",
+            cache: "no-store"
+          }
+        );
+
+        if (response.status === 401) {
+          authenticated = false;
+
+          showMessage(
+            "Your M4NA membership session has expired. Please sign in again.",
+            true
+          );
+
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error("Unable to retrieve book page.");
+        }
+
+        const data = await response.json();
+
+        text = data.text_en || "";
+
+        pageTexts.set(number, text);
+      }
+
+      if (requestId !== requestNumber) return;
+
+      englishText.textContent =
+        text || "No English text is available for this page.";
+
+      await displayTranslation(text, number, requestId);
+
+    } catch (error) {
+
+      if (requestId !== requestNumber) return;
+
+      englishText.textContent =
+        "Unable to retrieve this page. Please try again.";
+
+      translatedText.textContent =
+        "Translation is unavailable.";
+    }
+  }
+
+  function goToPage(number) {
+
+    if (
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > totalPages
+    ) {
+      pageInfo.textContent =
+        "Enter a page number between 1 and 363.";
+
+      return;
+    }
+
     loadPage(number);
   }
 
-  previous.addEventListener("click",()=>{if(currentPage>1)goToPage(currentPage-1);});
-  next.addEventListener("click",()=>{if(currentPage<totalPages)goToPage(currentPage+1);});
-  go.addEventListener("click",()=>goToPage(Number(pageNumber.value)));
-  pageNumber.addEventListener("keydown",event=>{if(event.key==="Enter")goToPage(Number(pageNumber.value));});
-  languageSelect.addEventListener("change",()=>{
-    selectedLanguage=languageSelect.value;
-    if(!authenticated)return;
-    if(blankPages.has(currentPage)){showBlankPage();return;}
-    if(imagePages.has(currentPage)){translationHeading.textContent=currentPage===1?"BOOK COVER":currentPage===3?"COPYRIGHT REGISTRATION CERTIFICATE":"FINAL BOOK PAGE";return;}
-    if(pageTexts.has(currentPage)){
-      const requestId=++requestNumber;
-      displayTranslation(pageTexts.get(currentPage),currentPage,requestId);
+  previous.addEventListener("click", () => {
+    if (currentPage > 1) {
+      goToPage(currentPage - 1);
     }
-  });
-  document.addEventListener("keydown",event=>{
-    if(event.target===pageNumber)return;
-    if(event.key==="ArrowLeft"&&currentPage>1)goToPage(currentPage-1);
-    if(event.key==="ArrowRight"&&currentPage<totalPages)goToPage(currentPage+1);
-  });
-  document.addEventListener("contextmenu",event=>{
-    if(event.target.closest(".reading-panel"))event.preventDefault();
   });
 
-  async function verifyAndStart(){
-    try{
-      const response=await fetch("/api/library/text/1",{credentials:"same-origin",cache:"no-store"});
-      if(response.status===401){
-        showMessage("Access to this book requires an active M4NA member account.",true);
-        pageHeading.textContent="MEMBERSHIP REQUIRED";
-        pageInfo.textContent="Please sign in to continue.";
+  next.addEventListener("click", () => {
+    if (currentPage < totalPages) {
+      goToPage(currentPage + 1);
+    }
+  });
+
+  go.addEventListener("click", () => {
+    goToPage(Number(pageNumber.value));
+  });
+
+  pageNumber.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      goToPage(Number(pageNumber.value));
+    }
+  });
+
+  languageSelect.addEventListener("change", () => {
+
+    selectedLanguage = languageSelect.value;
+
+    if (!authenticated) return;
+
+    if (imagePages.has(currentPage)) {
+
+      let heading = "BOOK IMAGE";
+
+      if (currentPage === 1) {
+        heading = "BOOK COVER";
+      } else if (currentPage === 363) {
+        heading = "FINAL BOOK PAGE";
+      }
+
+      translationHeading.textContent = heading;
+      return;
+    }
+
+    if (pageTexts.has(currentPage)) {
+
+      const requestId = ++requestNumber;
+
+      displayTranslation(
+        pageTexts.get(currentPage),
+        currentPage,
+        requestId
+      );
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+
+    if (event.target === pageNumber) return;
+
+    if (event.key === "ArrowLeft" && currentPage > 1) {
+      goToPage(currentPage - 1);
+    }
+
+    if (event.key === "ArrowRight" && currentPage < totalPages) {
+      goToPage(currentPage + 1);
+    }
+  });
+
+  document.addEventListener("contextmenu", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
+    }
+  });
+
+  async function verifyAndStart() {
+
+    try {
+
+      const response = await fetch(
+        "/api/library/text/1",
+        {
+          credentials: "same-origin",
+          cache: "no-store"
+        }
+      );
+
+      if (response.status === 401) {
+
+        showMessage(
+          "Access to this book requires an active M4NA member account.",
+          true
+        );
+
+        pageHeading.textContent = "MEMBERSHIP REQUIRED";
+        pageInfo.textContent = "Please sign in to continue.";
+
         return;
       }
-      if(!response.ok){
-        showMessage("Unable to verify your M4NA membership. Please try again.");
-        pageInfo.textContent="Library service temporarily unavailable.";
+
+      if (!response.ok) {
+
+        showMessage(
+          "Unable to verify your M4NA membership. Please try again."
+        );
+
+        pageInfo.textContent =
+          "Library service temporarily unavailable.";
+
         return;
       }
-      const data=await response.json();
-      authenticated=true;
-      pageTexts.set(1,data.text_en||"");
+
+      const data = await response.json();
+
+      authenticated = true;
+
+      pageTexts.set(1, data.text_en || "");
+
       await loadPage(1);
-    }catch(error){
-      showMessage("Connection error. Please refresh and try again.");
-      pageInfo.textContent="Unable to connect to the library.";
+
+    } catch (error) {
+
+      showMessage(
+        "Connection error. Please refresh and try again."
+      );
+
+      pageInfo.textContent =
+        "Unable to connect to the library.";
     }
   }
+
   verifyAndStart();
+
 })();
 </script>
-<script src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js" data-site="https://mechanicsfornewage.com" data-color="#526b35" data-position="right" async></script>
+
+<script
+src="https://mechanicsfornewage.com/wp-content/plugins/rapls-ai-chatbot/assets/js/embed-loader.js"
+data-site="https://mechanicsfornewage.com"
+data-color="#526b35"
+data-position="right"
+async>
+</script>
+
 </body>
 </html>`;
-  return new Response(html,{
-    headers:{"Content-Type":"text/html; charset=UTF-8","Cache-Control":"no-store"}
+
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=UTF-8",
+      "Cache-Control": "no-store"
+    }
   });
 }
