@@ -1,136 +1,179 @@
 export async function onRequest({ request, env }) {
-  const cookies = request.headers.get("Cookie") || "";
+  const LOGIN_URL = "/login";
+  const ELIGIBILITY_URL =
+    "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility";
 
-  const sessionCookie = cookies
-    .split(";")
-    .map(value => value.trim())
-    .find(value => value.startsWith("m4na_session="));
+  const clearSessionCookie =
+    "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
 
-  const sessionId = sessionCookie
-    ? sessionCookie.substring("m4na_session=".length)
-    : "";
+  const redirectToLogin = () =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        Location: LOGIN_URL,
+        "Set-Cookie": clearSessionCookie,
+        "Cache-Control": "no-store"
+      }
+    });
 
-  const loginUrl = new URL("/login", request.url);
+  const errorResponse = (message) =>
+    new Response(message, {
+      status: 503,
+      headers: {
+        "Content-Type": "text/plain; charset=UTF-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
 
-  function redirectToLogin(clearCookie = false) {
-    const headers = {
-      Location: loginUrl.toString(),
-      "Cache-Control": "no-store"
-    };
-
-    if (clearCookie) {
-      headers["Set-Cookie"] =
-        "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
-    }
-
-    return new Response(null, { status: 302, headers });
+  // Required Cloudflare configuration
+  if (!env.M4NA_SESSIONS || !env.M4NA_WP_VERIFICATION_SECRET) {
+    return errorResponse(
+      "The M4NA account service is temporarily unavailable."
+    );
   }
 
-  if (!sessionId || !/^[a-f0-9]{64}$/.test(sessionId)) {
+  // Read the session cookie
+  const cookieHeader = request.headers.get("Cookie") || "";
+  const cookies = {};
+
+  for (const item of cookieHeader.split(";")) {
+    const separator = item.indexOf("=");
+
+    if (separator > -1) {
+      const name = item.slice(0, separator).trim();
+      const value = item.slice(separator + 1).trim();
+      cookies[name] = value;
+    }
+  }
+
+  const sessionId = cookies.m4na_session || "";
+
+  if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
     return redirectToLogin();
   }
 
-  const supabaseSecretKey =
-    env.SUPABASE_SECRET_KEY ||
-    env.SUPABASE_SERVICE_ROLE_KEY ||
-    "";
-
-  if (
-    !env.M4NA_SESSIONS ||
-    !env.SUPABASE_URL ||
-    !supabaseSecretKey
-  ) {
-    return new Response("M4NA authentication service is unavailable.", {
-      status: 503,
-      headers: { "Cache-Control": "no-store" }
-    });
-  }
+  // Retrieve the Cloudflare KV session
+  let session;
 
   try {
-    const sessionData = await env.M4NA_SESSIONS.get(
-      "session:" + sessionId
+    const storedSession = await env.M4NA_SESSIONS.get(
+      `session:${sessionId}`
     );
 
-    if (!sessionData) {
-      return redirectToLogin(true);
+    if (!storedSession) {
+      return redirectToLogin();
     }
 
-    const session = JSON.parse(sessionData);
-    const user = session.user || {};
+    session = JSON.parse(storedSession);
+  } catch (error) {
+    console.error("M4NA session retrieval error:", error);
+    return errorResponse(
+      "Unable to verify your account session. Please try again."
+    );
+  }
 
-    if (!user.id) {
-      await env.M4NA_SESSIONS.delete("session:" + sessionId);
-      return redirectToLogin(true);
-    }
+  // Accept only WordPress-authenticated sessions
+  if (
+    session.auth_provider !== "wordpress" ||
+    !session.user ||
+    !session.user.email
+  ) {
+    return redirectToLogin();
+  }
 
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+  const email = String(session.user.email).trim().toLowerCase();
 
-    const profileUrl =
-      supabaseUrl +
-      "/rest/v1/m4na_member_profiles" +
-      "?user_id=eq." + encodeURIComponent(user.id) +
-      "&select=user_id,display_name,email,status";
+  // Verify current membership directly with WordPress
+  let eligibilityResponse;
 
-    const profileHeaders = {
-      apikey: supabaseSecretKey
-    };
-
-    if (!env.SUPABASE_SECRET_KEY) {
-      profileHeaders.Authorization =
-        "Bearer " + supabaseSecretKey;
-    }
-
-    const profileResponse = await fetch(profileUrl, {
-      headers: profileHeaders
+  try {
+    eligibilityResponse = await fetch(ELIGIBILITY_URL, {
+      method: "POST",
+      headers: {
+        "Authorization":
+          `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({ email })
     });
+  } catch (error) {
+    console.error("WordPress eligibility connection error:", error);
 
-    if (!profileResponse.ok) {
-      console.error(
-        "M4NA dashboard profile check failed:",
-        await profileResponse.text()
-      );
+    // Keep the existing session if the verification service is unavailable.
+    return errorResponse(
+      "Unable to verify your member account. Please try again later."
+    );
+  }
 
-      return new Response("Unable to verify your member account.", {
-        status: 503,
-        headers: { "Cache-Control": "no-store" }
-      });
-    }
-
-    const profiles = await profileResponse.json();
-    const profile = profiles[0];
-
-    if (!profile || profile.status !== "active") {
-      await env.M4NA_SESSIONS.delete("session:" + sessionId);
-      return redirectToLogin(true);
-    }
-
-    function escapeHTML(value) {
-      return String(value || "").replace(/[&<>"']/g, function(char) {
-        return {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;"
-        }[char];
-      });
-    }
-
-    const memberName = escapeHTML(
-      profile.display_name || user.name || "M4NA Member"
+  if (!eligibilityResponse.ok) {
+    console.error(
+      "WordPress eligibility service returned:",
+      eligibilityResponse.status
     );
 
-    const memberEmail = escapeHTML(
-      profile.email || user.email || "Not available"
+    return errorResponse(
+      "Unable to verify your member account. Please try again later."
     );
+  }
 
-    const html = `<!DOCTYPE html>
+  let eligibility;
+
+  try {
+    eligibility = await eligibilityResponse.json();
+  } catch (error) {
+    console.error("Invalid WordPress eligibility response:", error);
+
+    return errorResponse(
+      "The account verification service returned an invalid response."
+    );
+  }
+
+  // An ineligible account must lose its reader session.
+  if (
+    eligibility.eligible !== true ||
+    !eligibility.user ||
+    !eligibility.user.email
+  ) {
+    try {
+      await env.M4NA_SESSIONS.delete(`session:${sessionId}`);
+    } catch (error) {
+      console.error("Unable to delete ineligible session:", error);
+    }
+
+    return redirectToLogin();
+  }
+
+  // Use the freshly verified WordPress identity.
+  const displayName = String(
+    eligibility.user.name || "M4NA Member"
+  );
+
+  const memberEmail = String(
+    eligibility.user.email
+  );
+
+  // Escape values before inserting them into HTML.
+  const escapeHTML = (value) =>
+    String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[character]);
+
+  const safeName = escapeHTML(displayName);
+  const safeEmail = escapeHTML(memberEmail);
+
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>M4NA | Member Dashboard</title>
+<meta name="robots" content="noindex,nofollow">
+<title>M4NA Member Dashboard</title>
 
 <style>
 * {
@@ -139,185 +182,194 @@ export async function onRequest({ request, env }) {
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
   background: #f7f8f2;
-  color: #26321b;
+  color: #283321;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 header {
   background: #26321b;
-  color: white;
-  padding: 24px 7%;
+  color: #fff;
+  padding: 25px 20px;
+  text-align: center;
 }
 
 header h1 {
   margin: 0;
-  font-size: 25px;
+  font-size: 27px;
   letter-spacing: 1px;
 }
 
 header p {
-  margin: 7px 0 0;
-  color: #d5dfbd;
+  margin: 9px 0 0;
+  color: #dce8c9;
+  font-size: 14px;
 }
 
 .container {
-  max-width: 1100px;
-  margin: 45px auto;
-  padding: 0 22px;
+  width: min(1100px, 92%);
+  margin: 32px auto;
 }
 
 .welcome {
-  margin-bottom: 30px;
+  margin-bottom: 25px;
 }
 
 .welcome h2 {
-  font-size: 30px;
+  color: #354723;
   margin-bottom: 8px;
-  color: #52652f;
 }
 
 .welcome p {
-  color: #69745b;
+  color: #65705c;
   line-height: 1.6;
 }
 
-.profile {
-  background: white;
-  border: 1px solid #e5e9d9;
-  border-left: 5px solid #8da653;
-  border-radius: 10px;
-  padding: 25px;
-  margin-bottom: 30px;
-  box-shadow: 0 4px 15px rgba(38,50,27,0.04);
+.card {
+  background: #fff;
+  border: 1px solid #e1e7d8;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 22px;
+  box-shadow: 0 3px 12px rgba(38,50,27,0.05);
 }
 
-.profile h3 {
+.card h3 {
+  color: #40572b;
   margin-top: 0;
-  color: #52652f;
+  margin-bottom: 17px;
 }
 
-.profile p {
-  line-height: 1.8;
+.profile-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0e8;
+  flex-wrap: wrap;
+}
+
+.profile-row:last-child {
+  border-bottom: none;
+}
+
+.profile-label {
+  color: #737c6b;
+  font-size: 14px;
+}
+
+.profile-value {
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .status {
   display: inline-block;
-  background: #edf4df;
-  color: #52652f;
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 20px;
+  background: #e8f3df;
+  color: #365c25;
   font-size: 13px;
-  font-weight: bold;
-}
-
-.section-title {
-  color: #52652f;
-  margin-bottom: 18px;
+  font-weight: 700;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
-.card {
-  background: white;
-  border: 1px solid #e5e9d9;
-  border-radius: 10px;
-  padding: 25px;
-  min-height: 170px;
-  box-shadow: 0 4px 15px rgba(38,50,27,0.04);
+.resource-card {
+  background: #fff;
+  border: 1px solid #e1e7d8;
+  border-radius: 12px;
+  padding: 23px;
+  box-shadow: 0 3px 12px rgba(38,50,27,0.04);
 }
 
-.card h3 {
-  color: #52652f;
+.resource-card h3 {
+  color: #40572b;
   margin-top: 0;
 }
 
-.card p {
-  color: #68715e;
+.resource-card p {
+  color: #687260;
   line-height: 1.6;
-}
-
-.card a {
-  display: inline-block;
-  margin-top: 10px;
-  color: #637c35;
-  font-weight: bold;
-  text-decoration: none;
-}
-
-.card a:hover {
-  text-decoration: underline;
-}
-
-.form-input {
-  display: block;
-  width: 100%;
-  max-width: 450px;
-  padding: 12px;
-  margin: 12px 0;
-  border: 1px solid #ccd5bd;
-  border-radius: 6px;
-  font-size: 15px;
-}
-
-.form-input:focus {
-  outline: 2px solid #8da653;
-  border-color: #52652f;
+  font-size: 14px;
 }
 
 .button {
   display: inline-block;
-  padding: 13px 22px;
-  border: none;
-  border-radius: 6px;
   background: #52652f;
+  color: #fff;
+  text-decoration: none;
+  padding: 11px 18px;
+  border-radius: 7px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.button:hover {
+  background: #3d5025;
+}
+
+.security-note {
+  color: #687260;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.logout {
+  display: inline-block;
+  background: #7a392e;
   color: white;
   text-decoration: none;
-  font-weight: bold;
-  cursor: pointer;
+  padding: 12px 22px;
+  border-radius: 7px;
+  font-weight: 600;
 }
 
-.button.secondary {
-  background: white;
-  color: #52652f;
-  border: 1px solid #9aab75;
-}
-
-.message {
-  min-height: 20px;
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  margin-top: 35px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.logout:hover {
+  background: #602a22;
 }
 
 footer {
-  margin-top: 60px;
-  padding: 25px;
+  background: #26321b;
+  color: #e3ebd9;
   text-align: center;
-  color: #758064;
-  border-top: 1px solid #e3e8d8;
+  padding: 23px 15px;
+  margin-top: 45px;
   font-size: 13px;
+  line-height: 1.7;
+}
+
+footer a {
+  color: #c9dda7;
+  text-decoration: none;
 }
 
 @media (max-width: 650px) {
+  header h1 {
+    font-size: 22px;
+  }
+
   .grid {
     grid-template-columns: 1fr;
   }
 
-  .welcome h2 {
-    font-size: 25px;
+  .card,
+  .resource-card {
+    padding: 19px;
+  }
+
+  .profile-row {
+    display: block;
+  }
+
+  .profile-value {
+    display: block;
+    margin-top: 7px;
   }
 }
 </style>
@@ -327,265 +379,123 @@ footer {
 
 <header>
   <h1>MECHANICS FOR NEW AGE</h1>
-  <p>Member Dashboard</p>
+  <p>M4NA Member Dashboard</p>
 </header>
 
 <main class="container">
 
   <section class="welcome">
-    <h2>Welcome, ${memberName}</h2>
+    <h2>Welcome, ${safeName}</h2>
     <p>
-      Welcome to your M4NA member workspace.
-      Explore research, laboratories and scientific resources.
+      Your M4NA member session has been verified.
+      You can access the available member research resources below.
     </p>
   </section>
 
-  <section class="profile">
+  <section class="card">
     <h3>My Profile</h3>
 
-    <p><strong>Member:</strong> ${memberName}</p>
-    <p><strong>Email:</strong> ${memberEmail}</p>
+    <div class="profile-row">
+      <span class="profile-label">Display Name</span>
+      <span class="profile-value">${safeName}</span>
+    </div>
 
-    <span class="status">● Account Session Active</span>
+    <div class="profile-row">
+      <span class="profile-label">Registered Email</span>
+      <span class="profile-value">${safeEmail}</span>
+    </div>
 
-    <br><br>
+    <div class="profile-row">
+      <span class="profile-label">Account Status</span>
+      <span class="status">Verified Member</span>
+    </div>
 
-    <h3>Update Display Name</h3>
-
-    <form id="profileForm">
-      <label for="displayName">Display Name</label>
-
-      <input
-        class="form-input"
-        id="displayName"
-        name="display_name"
-        type="text"
-        value="${memberName}"
-        minlength="2"
-        maxlength="80"
-        required
-      >
-
-      <button class="button" type="submit">
-        Update Profile
-      </button>
-
-      <p id="profileMessage" class="message" role="status"></p>
-    </form>
+    <div class="profile-row">
+      <span class="profile-label">Session Status</span>
+      <span class="status">Active</span>
+    </div>
   </section>
-
-  <h2 class="section-title">My Workspace</h2>
 
   <section class="grid">
 
-    <div class="card">
+    <article class="resource-card">
       <h3>My Research</h3>
       <p>
-        Explore M4NA research papers, publications
-        and scientific developments.
+        Explore the M4NA research platform and its scientific
+        publications and research activities.
       </p>
-      <a href="/">Explore Research →</a>
-    </div>
+      <a class="button"
+         href="https://mechanicsfornewage.com/">
+        Research Homepage
+      </a>
+    </article>
 
-    <div class="card">
+    <article class="resource-card">
       <h3>Research Laboratories</h3>
       <p>
-        Access the interactive laboratories and
-        experimental research facilities.
+        Visit the M4NA Laboratory and explore its available
+        research panels and scientific resources.
       </p>
-      <a href="/">Explore Laboratories →</a>
-    </div>
+      <a class="button"
+         href="https://mechanicsfornewage.com/laboratory/">
+        Visit Laboratory
+      </a>
+    </article>
 
-    <div class="card">
+    <article class="resource-card">
       <h3>Member Resources</h3>
       <p>
-        A dedicated space for M4NA learning
-        materials and member resources.
+        Access the M4NA Classical Mechanics digital reader.
+        Reading access is available to eligible members.
       </p>
-      <span class="status">Under Development</span>
-    </div>
+      <a class="button" href="/library">
+        Open Digital Library
+      </a>
+    </article>
 
-    <div class="card">
-      <h3>Account Settings</h3>
-
-      <p>
-        Change your M4NA account password securely.
+    <article class="resource-card">
+      <h3>Account Security</h3>
+      <p class="security-note">
+        Your membership and email verification are checked
+        through your M4NA WordPress account.
+        Additional M4NA-branded password and profile
+        management features are being integrated.
       </p>
-
-      <form id="passwordForm">
-
-        <label for="currentPassword">Current Password</label>
-
-        <input
-          class="form-input"
-          type="password"
-          id="currentPassword"
-          autocomplete="current-password"
-          required
-        >
-
-        <label for="newPassword">New Password</label>
-
-        <input
-          class="form-input"
-          type="password"
-          id="newPassword"
-          autocomplete="new-password"
-          minlength="8"
-          required
-        >
-
-        <label for="confirmPassword">Confirm New Password</label>
-
-        <input
-          class="form-input"
-          type="password"
-          id="confirmPassword"
-          autocomplete="new-password"
-          minlength="8"
-          required
-        >
-
-        <button class="button" type="submit">
-          Change Password
-        </button>
-
-        <p id="passwordMessage" class="message" role="status"></p>
-
-      </form>
-    </div>
+    </article>
 
   </section>
 
-  <div class="actions">
-    <a class="button" href="/">Research Homepage</a>
-    <a class="button secondary" href="/auth/logout">Sign Out</a>
-  </div>
+  <section class="card" style="text-align:center;">
+    <h3>Account Session</h3>
+    <p class="security-note">
+      Sign out when you have finished using your member account.
+    </p>
+    <a class="logout" href="/auth/logout">
+      Sign Out
+    </a>
+  </section>
 
 </main>
 
 <footer>
-  Mechanics for New Age (M4NA) Classical Mechanics
-  <br><br>
-  Redefining the Foundations of Mechanics &amp; Cosmology
+  <strong>MECHANICS FOR NEW AGE (M4NA)</strong><br>
+  Redefining the Foundations of Mechanics &amp; Cosmology<br>
+  <a href="https://mechanicsfornewage.com/">
+    www.mechanicsfornewage.com
+  </a>
 </footer>
-
-<script>
-document.getElementById("profileForm").addEventListener(
-  "submit",
-  async function(event) {
-    event.preventDefault();
-
-    const message = document.getElementById("profileMessage");
-    const button = this.querySelector("button");
-
-    button.disabled = true;
-    message.textContent = "Updating profile...";
-
-    try {
-      const response = await fetch("/auth/update-profile", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          display_name: document.getElementById("displayName").value.trim()
-        })
-      });
-
-      const data = await response.json();
-
-      message.textContent = data.message || data.error ||
-        "Unable to update profile.";
-
-      if (response.ok) {
-        setTimeout(() => location.reload(), 1000);
-      }
-
-    } catch (error) {
-      message.textContent = "Unable to update your profile. Please try again.";
-    } finally {
-      button.disabled = false;
-    }
-  }
-);
-
-document.getElementById("passwordForm").addEventListener(
-  "submit",
-  async function(event) {
-    event.preventDefault();
-
-    const message = document.getElementById("passwordMessage");
-    const button = this.querySelector("button");
-
-    const currentPassword =
-      document.getElementById("currentPassword").value;
-
-    const newPassword =
-      document.getElementById("newPassword").value;
-
-    const confirmPassword =
-      document.getElementById("confirmPassword").value;
-
-    if (newPassword !== confirmPassword) {
-      message.textContent = "The new passwords do not match.";
-      return;
-    }
-
-    button.disabled = true;
-    message.textContent = "Changing password...";
-
-    try {
-      const response = await fetch("/auth/change-password", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword
-        })
-      });
-
-      const data = await response.json();
-
-      message.textContent = data.message || data.error ||
-        "Unable to change password.";
-
-      if (response.ok) {
-        this.reset();
-      }
-
-    } catch (error) {
-      message.textContent = "Unable to change your password. Please try again.";
-    } finally {
-      button.disabled = false;
-    }
-  }
-);
-</script>
 
 </body>
 </html>`;
 
-    return new Response(html, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/html; charset=UTF-8",
-        "Cache-Control": "no-store"
-      }
-    });
-
-  } catch (error) {
-    console.error("M4NA dashboard error:", error);
-
-    return new Response("Unable to load the member dashboard.", {
-      status: 500,
-      headers: {
-        "Cache-Control": "no-store"
-      }
-    });
-  }
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=UTF-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "same-origin"
+    }
+  });
 }
