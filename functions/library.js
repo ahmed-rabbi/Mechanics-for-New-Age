@@ -1,4 +1,3 @@
-```javascript
 export async function onRequestGet() {
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -666,4 +665,3 @@ async>
     }
   });
 }
-```
