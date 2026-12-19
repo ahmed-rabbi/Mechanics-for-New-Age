@@ -83,13 +83,13 @@ export async function onRequestGet({ request, env, params }) {
       "json"
     );
 
-    if (
-      !session ||
-      !session.user ||
-      session.auth_provider !== "wordpress"
-    ) {
-      return respond("Your M4NA login session is invalid or expired.", 401);
-    }
+   if (
+  !session ||
+  !session.user ||
+  !session.user.id
+) {
+  return respond("Your M4NA login session is invalid or expired.", 401);
+}
 
     const email = String(session.user.email || "")
       .trim()
