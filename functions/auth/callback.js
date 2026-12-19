@@ -221,8 +221,6 @@ export async function onRequestGet({ request, env }) {
 
 const eligibility = await eligibilityResponse.json();
 
-    const eligibility = await eligibilityResponse.json();
-
     // Log response structure only, not member information.
     console.log(
       "M4NA diagnostic: Eligibility response field names:",
