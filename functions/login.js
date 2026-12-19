@@ -7,9 +7,7 @@ export async function onRequestGet() {
 <title>M4NA Central Login</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -74,9 +72,7 @@ h2 {
   cursor: pointer;
 }
 
-#loginButton:hover {
-  background: #405526;
-}
+#loginButton:hover { background: #405526; }
 
 #loginButton:disabled {
   opacity: 0.6;
@@ -120,9 +116,7 @@ h2 {
 }
 
 @media (max-width: 480px) {
-  .login-box {
-    padding: 28px 22px;
-  }
+  .login-box { padding: 28px 22px; }
 }
 </style>
 </head>
@@ -176,7 +170,6 @@ h2 {
 </div>
 
 <script>
-
 const button = document.getElementById("loginButton");
 const message = document.getElementById("message");
 
@@ -188,10 +181,23 @@ button.addEventListener("click", function() {
   button.disabled = true;
   button.textContent = "Connecting securely...";
 
-  window.location.href = "/auth/login";
+  const params = new URLSearchParams(window.location.search);
+
+  let returnTo = params.get("return_to") || "/dashboard";
+
+  if (
+    !returnTo.startsWith("/") ||
+    returnTo.startsWith("//") ||
+    returnTo.includes("\\\\") ||
+    /[\\r\\n]/.test(returnTo)
+  ) {
+    returnTo = "/dashboard";
+  }
+
+  window.location.href =
+    "/auth/login?return_to=" + encodeURIComponent(returnTo);
 
 });
-
 </script>
 
 </body>
