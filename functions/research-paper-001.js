@@ -23,6 +23,23 @@ header p{margin:5px 0}
 .reading-panel{min-width:0;min-height:420px;background:white;border:1px solid #dce4d3;border-radius:8px;overflow-wrap:anywhere}
 .panel-heading{background:#e8eee0;color:#344b2c;font-weight:bold;padding:14px;text-align:center;border-bottom:1px solid #dce4d3}
 .panel-content{padding:22px;line-height:1.85;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* M4NA reader protection */
+.reading-panel,
+.reading-panel * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.reading-panel {
+  -webkit-user-drag: none;
+}
+
+@media print {
+  body {
+    display: none !important;
+  }
+}
 .controls{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0}
 button{background:#344b2c;color:white;border:0;border-radius:5px;padding:11px 20px;cursor:pointer;font-size:15px}
 button:disabled{opacity:.4;cursor:not-allowed}
