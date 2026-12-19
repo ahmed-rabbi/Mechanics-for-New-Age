@@ -137,12 +137,18 @@ export async function onRequestGet({ request, env, params }) {
       return respond("Invalid response from the M4NA membership service.", 503);
     }
 
-    if (
-      eligibility.eligible !== true ||
-      !eligibility.user
-    ) {
-      return respond("Your account is not eligible to read this paper.", 403);
-    }
+    const verifiedEmail = String(
+  eligibility.user?.email || ""
+).trim().toLowerCase();
+
+if (
+  eligibility.eligible !== true ||
+  !eligibility.user ||
+  !verifiedEmail ||
+  verifiedEmail !== email
+) {
+  return respond("Your account is not eligible to read this paper.", 403);
+}
 
     // 6. LOAD THE SHARED EXISTING PAPER DATA FROM KV CACHE
 
