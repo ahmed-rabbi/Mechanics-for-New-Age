@@ -131,7 +131,7 @@ export async function onRequestGet({ request, env }) {
       return fail("WordPress did not provide a valid member email address.");
     }
 
-       // Verify current WordPress membership eligibility.
+           // Verify current WordPress membership eligibility.
     const eligibilityResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
@@ -144,50 +144,19 @@ export async function onRequestGet({ request, env }) {
       }
     );
 
-    // TEMPORARY DIAGNOSTICS: never log secrets, tokens, or email addresses.
-    let eligibility = null;
-    let eligibilityJsonValid = false;
-
-    try {
-      eligibility = await eligibilityResponse.clone().json();
-      eligibilityJsonValid = true;
-    } catch {
-      eligibilityJsonValid = false;
-    }
-
-    console.log("M4NA eligibility diagnostic:", JSON.stringify({
-      http_status: eligibilityResponse.status,
-      content_type: eligibilityResponse.headers.get("content-type"),
-      valid_json: eligibilityJsonValid,
-      wordpress_error_code:
-        typeof eligibility?.code === "string"
-          ? eligibility.code
-          : null,
-      wordpress_error_status:
-        eligibility?.data?.status || null,
-      eligible:
-        typeof eligibility?.eligible === "boolean"
-          ? eligibility.eligible
-          : null,
-      has_user_id: Boolean(eligibility?.user?.id)
-    }));
-
     if (!eligibilityResponse.ok) {
-      return fail(
-        "Your WordPress membership is not currently eligible for reader access."
+      console.error(
+        "M4NA eligibility check failed:",
+        eligibilityResponse.status
       );
+      return fail("Your WordPress membership is not currently eligible for reader access.");
     }
 
-    if (
-      !eligibilityJsonValid ||
-      !eligibility?.eligible ||
-      !eligibility.user?.id
-    ) {
-      return fail(
-        "Your WordPress membership is not currently eligible for reader access."
-      );
-    }
+    const eligibility = await eligibilityResponse.json();
 
+    if (!eligibility.eligible || !eligibility.user?.id) {
+      return fail("Your WordPress membership is not currently eligible for reader access.");
+    }
     // Generate secure M4NA session.
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
