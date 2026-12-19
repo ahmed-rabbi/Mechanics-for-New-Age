@@ -241,8 +241,7 @@ return;
 if(!response.ok)throw new Error(data.error||"Unable to load this page.");
 if(data.html===undefined)throw new Error("Research paper content was not returned.");
 
-if(data.title)document.getElementById("paperTitle").textContent=data.title;
-
+// Keep the full research paper title fixed on every page.
 const temporary=document.createElement("div");
 temporary.innerHTML=data.html;
 
