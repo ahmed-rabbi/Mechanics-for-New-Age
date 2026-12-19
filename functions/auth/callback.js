@@ -203,11 +203,23 @@ export async function onRequestGet({ request, env }) {
     );
 
     if (!eligibilityResponse.ok) {
-      console.error(
-        "M4NA diagnostic: Eligibility request was rejected."
-      );
-      return fail("Your WordPress membership is not currently eligible for reader access.");
+  const errorBody = await eligibilityResponse.json().catch(() => ({}));
+
+  console.error(
+    "M4NA diagnostic: WordPress eligibility rejection:",
+    {
+      httpStatus: eligibilityResponse.status,
+      errorCode: errorBody.code || "unknown",
+      responseStatus: errorBody.data?.status || "unknown"
     }
+  );
+
+  return fail(
+    "Your WordPress membership is not currently eligible for reader access."
+  );
+}
+
+const eligibility = await eligibilityResponse.json();
 
     const eligibility = await eligibilityResponse.json();
 
