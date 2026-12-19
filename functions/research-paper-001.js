@@ -141,7 +141,40 @@ const loginLink=document.getElementById("loginLink");
 const logoutLink=document.getElementById("logoutLink");
 const languageSelect=document.getElementById("languageSelect");
 const translationHeading=document.getElementById("translationHeading");
+// M4NA copy, print and save protection
+document.addEventListener("contextmenu", event => {
+  if (event.target.closest(".reading-panel")) {
+    event.preventDefault();
+  }
+});
 
+document.addEventListener("copy", event => {
+  if (event.target.closest(".reading-panel")) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("cut", event => {
+  if (event.target.closest(".reading-panel")) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("dragstart", event => {
+  if (event.target.closest(".reading-panel")) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("keydown", event => {
+  const key = event.key.toLowerCase();
+  const modifier = event.ctrlKey || event.metaKey;
+
+  if (modifier && ["c", "x", "p", "s"].includes(key)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 document.getElementById("totalPages").textContent=TOTAL_PAGES;
 
 const pageTexts=new Map();
