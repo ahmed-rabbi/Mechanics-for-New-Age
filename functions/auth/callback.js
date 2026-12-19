@@ -8,7 +8,6 @@ export async function onRequestGet({ request, env }) {
 
   const currentUrl = new URL(request.url);
   const redirectUri = `${currentUrl.origin}/auth/callback`;
-
   const loginUrl = "/login";
 
   function fail(message) {
@@ -39,6 +38,7 @@ export async function onRequestGet({ request, env }) {
       !env.M4NA_WP_VERIFICATION_SECRET ||
       !env.M4NA_SESSIONS
     ) {
+      console.error("M4NA diagnostic: Missing required configuration.");
       return fail("M4NA authentication is not fully configured.");
     }
 
@@ -74,14 +74,12 @@ export async function onRequestGet({ request, env }) {
       return fail("Your authentication session expired or could not be verified.");
     }
 
-    // Retrieve the original requested destination.
     let returnTo = "/dashboard";
 
     const storedDestination = await env.M4NA_SESSIONS.get(
       "oauth_state:" + returnedState
     );
 
-    // Consume the temporary destination record.
     await env.M4NA_SESSIONS.delete(
       "oauth_state:" + returnedState
     );
@@ -129,13 +127,20 @@ export async function onRequestGet({ request, env }) {
     );
 
     if (!tokenResponse.ok) {
-      console.error("M4NA token exchange failed:", tokenResponse.status);
+      console.error(
+        "M4NA diagnostic: Token exchange HTTP status:",
+        tokenResponse.status
+      );
       return fail("WordPress could not complete the authentication exchange.");
     }
 
     const tokenData = await tokenResponse.json();
 
     if (!tokenData.access_token) {
+      console.error(
+        "M4NA diagnostic: Token response keys:",
+        Object.keys(tokenData)
+      );
       return fail("WordPress did not return a valid access token.");
     }
 
@@ -151,15 +156,29 @@ export async function onRequestGet({ request, env }) {
     );
 
     if (!profileResponse.ok) {
-      console.error("M4NA profile request failed:", profileResponse.status);
+      console.error(
+        "M4NA diagnostic: Profile HTTP status:",
+        profileResponse.status
+      );
       return fail("Unable to retrieve your WordPress account information.");
     }
 
     const wordpressProfile = await profileResponse.json();
 
+    // Log field names only, never personal values.
+    console.log(
+      "M4NA diagnostic: WordPress profile field names:",
+      Object.keys(wordpressProfile)
+    );
+
     const email = String(wordpressProfile.email || "")
       .trim()
       .toLowerCase();
+
+    console.log(
+      "M4NA diagnostic: Standard email field present:",
+      Boolean(email)
+    );
 
     if (!email || !email.includes("@")) {
       return fail("WordPress did not provide a valid member email address.");
@@ -178,15 +197,35 @@ export async function onRequestGet({ request, env }) {
       }
     );
 
+    console.log(
+      "M4NA diagnostic: Eligibility HTTP status:",
+      eligibilityResponse.status
+    );
+
     if (!eligibilityResponse.ok) {
       console.error(
-        "M4NA eligibility check failed:",
-        eligibilityResponse.status
+        "M4NA diagnostic: Eligibility request was rejected."
       );
       return fail("Your WordPress membership is not currently eligible for reader access.");
     }
 
     const eligibility = await eligibilityResponse.json();
+
+    // Log response structure only, not member information.
+    console.log(
+      "M4NA diagnostic: Eligibility response field names:",
+      Object.keys(eligibility)
+    );
+
+    console.log(
+      "M4NA diagnostic: Eligible flag:",
+      eligibility.eligible === true
+    );
+
+    console.log(
+      "M4NA diagnostic: User ID present:",
+      Boolean(eligibility.user?.id)
+    );
 
     if (!eligibility.eligible || !eligibility.user?.id) {
       return fail("Your WordPress membership is not currently eligible for reader access.");
@@ -216,7 +255,6 @@ export async function onRequestGet({ request, env }) {
       { expirationTtl: 604800 }
     );
 
-    // Clear OAuth state and establish M4NA session.
     const headers = new Headers(noCache);
 
     headers.set("Location", returnTo);
@@ -232,7 +270,10 @@ export async function onRequestGet({ request, env }) {
     });
 
   } catch (error) {
-    console.error("M4NA OAuth callback error:", error);
+    console.error(
+      "M4NA diagnostic: Callback exception:",
+      error?.message || "Unknown error"
+    );
     return fail("An unexpected authentication error occurred. Please try again.");
   }
 }
