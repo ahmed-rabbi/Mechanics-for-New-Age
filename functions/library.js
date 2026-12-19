@@ -86,6 +86,10 @@ header p {
   border: 1px solid #dce4d3;
   border-radius: 9px;
   overflow-wrap: anywhere;
+
+  /* Discourage text selection */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .panel-heading {
@@ -103,6 +107,9 @@ header p {
   line-height: 1.85;
   font-size: 16px;
   overflow-wrap: anywhere;
+
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .panel-content img {
@@ -112,14 +119,11 @@ header p {
   height: auto;
   margin: 0 auto;
   object-fit: contain;
+
+  -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
-}
-
-.status {
-  text-align: center;
-  padding: 35px 15px;
-  color: #526b35;
+  pointer-events: none;
 }
 
 .controls {
@@ -139,6 +143,7 @@ button {
   color: white;
   font-size: 15px;
   cursor: pointer;
+  transition: background .2s ease;
 }
 
 button:hover {
@@ -148,6 +153,21 @@ button:hover {
 button:disabled {
   opacity: .45;
   cursor: not-allowed;
+}
+
+.logout-button {
+  background: #9b8a42;
+  text-decoration: none;
+  border-radius: 6px;
+  padding: 12px 19px;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  display: inline-block;
+}
+
+.logout-button:hover {
+  background: #796a30;
 }
 
 .page-input {
@@ -244,7 +264,8 @@ footer {
     font-size: 21px;
   }
 
-  button {
+  button,
+  .logout-button {
     padding: 10px 13px;
   }
 
@@ -255,8 +276,10 @@ footer {
 }
 
 @media print {
+  html,
   body {
     display: none !important;
+    visibility: hidden !important;
   }
 }
 </style>
@@ -323,6 +346,13 @@ footer {
     <button id="go">Go</button>
 
     <button id="next" disabled>Next →</button>
+
+    <a
+      class="logout-button"
+      id="logoutButton"
+      href="/auth/logout">
+      Sign Out
+    </a>
 
   </div>
 
@@ -406,6 +436,34 @@ footer {
     fr: "Français",
     de: "Deutsch"
   };
+
+  // Discourage browser print and save shortcuts.
+  document.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      (key === "p" || key === "s")
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+  }, true);
+
+  // Prevent the browser context menu inside reading panels.
+  document.addEventListener("contextmenu", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
+    }
+  });
+
+  // Prevent dragging text or images from reading panels.
+  document.addEventListener("dragstart", event => {
+    if (event.target.closest(".reading-panel")) {
+      event.preventDefault();
+    }
+  });
 
   function isImagePage(number) {
     return Object.prototype.hasOwnProperty.call(
@@ -643,10 +701,6 @@ footer {
       return;
     }
 
-    goToPageSafe(number);
-  }
-
-  function goToPageSafe(number) {
     loadPage(number);
   }
 
@@ -695,7 +749,14 @@ footer {
   });
 
   document.addEventListener("keydown", event => {
-    if (event.target === pageNumber) return;
+    if (
+      event.target === pageNumber ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return;
+    }
 
     if (event.key === "ArrowLeft" && currentPage > 1) {
       goToPage(currentPage - 1);
@@ -703,12 +764,6 @@ footer {
 
     if (event.key === "ArrowRight" && currentPage < totalPages) {
       goToPage(currentPage + 1);
-    }
-  });
-
-  document.addEventListener("contextmenu", event => {
-    if (event.target.closest(".reading-panel")) {
-      event.preventDefault();
     }
   });
 
@@ -730,6 +785,8 @@ footer {
 
         pageHeading.textContent = "Membership required";
         pageInfo.textContent = "Please sign in to continue.";
+
+        document.getElementById("logoutButton").style.display = "none";
         return;
       }
 
@@ -740,6 +797,8 @@ footer {
 
         pageInfo.textContent =
           "Library service temporarily unavailable.";
+
+        document.getElementById("logoutButton").style.display = "none";
         return;
       }
 
@@ -757,6 +816,8 @@ footer {
 
       pageInfo.textContent =
         "Unable to connect to the library.";
+
+      document.getElementById("logoutButton").style.display = "none";
     }
   }
 
