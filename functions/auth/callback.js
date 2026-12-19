@@ -6,7 +6,6 @@ export async function onRequestGet({ request, env }) {
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
-  // Use exactly the same hostname that initiated login.
   const currentUrl = new URL(request.url);
   const redirectUri = `${currentUrl.origin}/auth/callback`;
 
@@ -75,6 +74,41 @@ export async function onRequestGet({ request, env }) {
       return fail("Your authentication session expired or could not be verified.");
     }
 
+    // Retrieve the original requested destination.
+    let returnTo = "/dashboard";
+
+    const storedDestination = await env.M4NA_SESSIONS.get(
+      "oauth_state:" + returnedState
+    );
+
+    // Consume the temporary destination record.
+    await env.M4NA_SESSIONS.delete(
+      "oauth_state:" + returnedState
+    );
+
+    if (storedDestination) {
+      try {
+        const destination = new URL(
+          storedDestination,
+          currentUrl.origin
+        );
+
+        if (
+          destination.origin === currentUrl.origin &&
+          storedDestination.startsWith("/") &&
+          !storedDestination.startsWith("//") &&
+          !storedDestination.includes("\\")
+        ) {
+          returnTo =
+            destination.pathname +
+            destination.search +
+            destination.hash;
+        }
+      } catch {
+        returnTo = "/dashboard";
+      }
+    }
+
     // Exchange authorization code.
     const tokenResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/moserver/token",
@@ -131,7 +165,7 @@ export async function onRequestGet({ request, env }) {
       return fail("WordPress did not provide a valid member email address.");
     }
 
-           // Verify current WordPress membership eligibility.
+    // Verify current WordPress membership eligibility.
     const eligibilityResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
@@ -157,6 +191,7 @@ export async function onRequestGet({ request, env }) {
     if (!eligibility.eligible || !eligibility.user?.id) {
       return fail("Your WordPress membership is not currently eligible for reader access.");
     }
+
     // Generate secure M4NA session.
     const randomBytes = new Uint8Array(32);
     crypto.getRandomValues(randomBytes);
@@ -184,7 +219,7 @@ export async function onRequestGet({ request, env }) {
     // Clear OAuth state and establish M4NA session.
     const headers = new Headers(noCache);
 
-    headers.set("Location", "/dashboard");
+    headers.set("Location", returnTo);
     headers.append("Set-Cookie", clearStateCookie);
     headers.append(
       "Set-Cookie",
