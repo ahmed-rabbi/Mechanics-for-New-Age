@@ -32,7 +32,9 @@ export async function onRequest(context) {
     if (!env.SUPABASE_URL)
       missingSettings.push("SUPABASE_URL");
 
-    // Support new Supabase Secret Key and legacy Service Role Key.
+    if (!env.M4NA_WP_VERIFICATION_SECRET)
+      missingSettings.push("M4NA_WP_VERIFICATION_SECRET");
+
     const supabaseKey =
       env.SUPABASE_SECRET_KEY ||
       env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -42,14 +44,10 @@ export async function onRequest(context) {
       missingSettings.push("SUPABASE_SECRET_KEY");
 
     if (missingSettings.length > 0) {
-      console.error(
-        "M4NA missing configuration:",
-        missingSettings
-      );
+      console.error("M4NA missing configuration:", missingSettings);
 
       return errorResponse(
-        "M4NA configuration is missing: " +
-        missingSettings.join(", "),
+        "M4NA authentication configuration is incomplete.",
         503
       );
     }
@@ -64,19 +62,14 @@ export async function onRequest(context) {
     const stateCookie = cookies
       .split(";")
       .map(value => value.trim())
-      .find(value =>
-        value.startsWith("m4na_oauth_state=")
-      );
+      .find(value => value.startsWith("m4na_oauth_state="));
 
     const savedState = stateCookie
       ? stateCookie.substring("m4na_oauth_state=".length)
       : "";
 
     function secureCompare(a, b) {
-      if (!a || !b || a.length !== b.length) {
-        return false;
-      }
-
+      if (!a || !b || a.length !== b.length) return false;
       let difference = 0;
 
       for (let i = 0; i < a.length; i++) {
@@ -87,20 +80,14 @@ export async function onRequest(context) {
     }
 
     if (!secureCompare(savedState, returnedState)) {
-      return errorResponse(
-        "Login verification failed. Please try again."
-      );
+      return errorResponse("Login verification failed. Please try again.");
     }
 
     if (!code) {
-      return errorResponse(
-        "Authorization code was not received."
-      );
+      return errorResponse("Authorization code was not received.");
     }
 
-    // -----------------------------------------
-    // 1. EXCHANGE WORDPRESS AUTHORIZATION CODE
-    // -----------------------------------------
+    // 1. Exchange WordPress authorization code.
 
     const tokenResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/token",
@@ -121,37 +108,23 @@ export async function onRequest(context) {
     );
 
     if (!tokenResponse.ok) {
-      console.error(
-        "WordPress token exchange failed:",
-        tokenResponse.status,
-        await tokenResponse.text()
-      );
-
-      return errorResponse(
-        "WordPress token verification failed.",
-        502
-      );
+      console.error("WordPress token exchange failed:", tokenResponse.status);
+      return errorResponse("WordPress token verification failed.", 502);
     }
 
     const tokenData = await tokenResponse.json();
 
     if (!tokenData.access_token) {
-      return errorResponse(
-        "WordPress did not provide an access token.",
-        502
-      );
+      return errorResponse("WordPress did not provide an access token.", 502);
     }
 
-    // -----------------------------------------
-    // 2. RETRIEVE AUTHENTICATED WORDPRESS USER
-    // -----------------------------------------
+    // 2. Retrieve authenticated WordPress profile.
 
     const profileResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/resource",
       {
         headers: {
-          "Authorization":
-            "Bearer " + tokenData.access_token,
+          "Authorization": "Bearer " + tokenData.access_token,
           "Accept": "application/json"
         }
       }
@@ -170,10 +143,14 @@ export async function onRequest(context) {
       wordpressProfile && wordpressProfile.id
     );
 
+    const wordpressEmail = String(
+      wordpressProfile && wordpressProfile.email || ""
+    ).trim().toLowerCase();
+
     if (
-      !wordpressProfile ||
       !Number.isSafeInteger(wordpressUserId) ||
-      wordpressUserId <= 0
+      wordpressUserId <= 0 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wordpressEmail)
     ) {
       return errorResponse(
         "The WordPress member profile is incomplete.",
@@ -181,9 +158,58 @@ export async function onRequest(context) {
       );
     }
 
-    // -----------------------------------------
-    // 3. FIND CENTRAL M4NA MEMBER PROFILE
-    // -----------------------------------------
+    // 3. Verify active and confirmed WordPress membership.
+
+    const eligibilityResponse = await fetch(
+      wordpressUrl + "/wp-json/m4na/v1/eligibility",
+      {
+        method: "POST",
+        headers: {
+          "Authorization":
+            "Bearer " + env.M4NA_WP_VERIFICATION_SECRET,
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          email: wordpressEmail
+        })
+      }
+    );
+
+    if (!eligibilityResponse.ok) {
+      console.error(
+        "WordPress eligibility verification failed:",
+        eligibilityResponse.status
+      );
+
+      return errorResponse(
+        "Unable to verify your M4NA membership.",
+        503
+      );
+    }
+
+    const eligibility = await eligibilityResponse.json();
+
+    const verifiedEmail = String(
+      eligibility.user && eligibility.user.email || ""
+    ).trim().toLowerCase();
+
+    const verifiedUserId = Number(
+      eligibility.user && eligibility.user.id
+    );
+
+    if (
+      eligibility.eligible !== true ||
+      verifiedUserId !== wordpressUserId ||
+      verifiedEmail !== wordpressEmail
+    ) {
+      return errorResponse(
+        "Your WordPress account is not eligible for M4NA member access.",
+        403
+      );
+    }
+
+    // 4. Find the existing central M4NA member profile.
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
 
@@ -194,16 +220,13 @@ export async function onRequest(context) {
       encodeURIComponent(String(wordpressUserId)) +
       "&select=user_id,wordpress_user_id,display_name,email,status";
 
-    // New sb_secret keys use apikey only.
-    // Legacy JWT service-role keys also use Bearer authorization.
     const supabaseHeaders = {
       "apikey": supabaseKey,
       "Accept": "application/json"
     };
 
     if (!env.SUPABASE_SECRET_KEY) {
-      supabaseHeaders["Authorization"] =
-        "Bearer " + supabaseKey;
+      supabaseHeaders["Authorization"] = "Bearer " + supabaseKey;
     }
 
     const centralProfileResponse = await fetch(
@@ -217,8 +240,7 @@ export async function onRequest(context) {
     if (!centralProfileResponse.ok) {
       console.error(
         "M4NA central profile lookup failed:",
-        centralProfileResponse.status,
-        await centralProfileResponse.text()
+        centralProfileResponse.status
       );
 
       return errorResponse(
@@ -231,16 +253,12 @@ export async function onRequest(context) {
 
     if (!Array.isArray(profiles) || profiles.length !== 1) {
       return errorResponse(
-        "Your WordPress account is not linked to a central M4NA identity. Please contact the administrator.",
+        "Your WordPress account is not linked to a central M4NA identity.",
         403
       );
     }
 
     const member = profiles[0];
-
-    // -----------------------------------------
-    // 4. VERIFY CENTRAL SUPABASE IDENTITY
-    // -----------------------------------------
 
     if (
       !member.user_id ||
@@ -252,13 +270,9 @@ export async function onRequest(context) {
       );
     }
 
-    // -----------------------------------------
-    // 5. ENFORCE CENTRAL MEMBERSHIP STATUS
-    // -----------------------------------------
-
     if (member.status !== "active") {
       return errorResponse(
-        "Your M4NA membership is not currently active. Please contact the administrator.",
+        "Your central M4NA membership is not active.",
         403
       );
     }
@@ -270,12 +284,9 @@ export async function onRequest(context) {
       );
     }
 
-    // -----------------------------------------
-    // 6. CREATE CENTRAL M4NA SESSION
-    // -----------------------------------------
+    // 5. Create compatible central M4NA session.
 
     const randomBytes = new Uint8Array(32);
-
     crypto.getRandomValues(randomBytes);
 
     const sessionId = Array.from(randomBytes)
@@ -286,13 +297,15 @@ export async function onRequest(context) {
       id: member.user_id,
       wordpress_user_id: wordpressUserId,
       name: member.display_name,
-      email: member.email || ""
+      email: verifiedEmail
     };
 
     await env.M4NA_SESSIONS.put(
       "session:" + sessionId,
       JSON.stringify({
         user: centralUser,
+        auth_provider: "wordpress",
+        created_at: Date.now(),
         createdAt: Date.now()
       }),
       {
@@ -300,9 +313,7 @@ export async function onRequest(context) {
       }
     );
 
-    // -----------------------------------------
-    // 7. COMPLETE LOGIN
-    // -----------------------------------------
+    // 6. Complete login.
 
     const responseHeaders = new Headers({
       "Location": new URL("/dashboard", request.url).toString(),
@@ -312,10 +323,7 @@ export async function onRequest(context) {
       "Cache-Control": "no-store"
     });
 
-    responseHeaders.append(
-      "Set-Cookie",
-      clearStateCookie
-    );
+    responseHeaders.append("Set-Cookie", clearStateCookie);
 
     return new Response(null, {
       status: 302,
@@ -323,10 +331,7 @@ export async function onRequest(context) {
     });
 
   } catch (error) {
-    console.error(
-      "M4NA OAuth callback error:",
-      error.message
-    );
+    console.error("M4NA OAuth callback error:", error.message);
 
     return errorResponse(
       "An authentication error occurred.",
