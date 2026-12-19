@@ -220,6 +220,7 @@ export async function onRequestGet({ request, env }) {
           contentType: eligibilityResponse.headers.get("content-type") || "unknown",
           errorCode: errorBody.code || "unknown",
           responseStatus: errorBody.data?.status || "unknown",
+          eligibilityReason: errorBody.reason || "unknown",
           responseLength: responseText.length,
           responseType: responseText.trim().startsWith("<")
             ? "HTML"
