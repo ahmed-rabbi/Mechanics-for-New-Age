@@ -197,29 +197,44 @@ export async function onRequestGet({ request, env }) {
       }
     );
 
-    console.log(
+        console.log(
       "M4NA diagnostic: Eligibility HTTP status:",
       eligibilityResponse.status
     );
 
     if (!eligibilityResponse.ok) {
-  const errorBody = await eligibilityResponse.json().catch(() => ({}));
+      const responseText = await eligibilityResponse.text();
 
-  console.error(
-    "M4NA diagnostic: WordPress eligibility rejection:",
-    {
-      httpStatus: eligibilityResponse.status,
-      errorCode: errorBody.code || "unknown",
-      responseStatus: errorBody.data?.status || "unknown"
+      let errorBody = {};
+
+      try {
+        errorBody = JSON.parse(responseText);
+      } catch {
+        // The response was not JSON.
+      }
+
+      console.error(
+        "M4NA diagnostic: Eligibility rejection details:",
+        {
+          httpStatus: eligibilityResponse.status,
+          contentType: eligibilityResponse.headers.get("content-type") || "unknown",
+          errorCode: errorBody.code || "unknown",
+          responseStatus: errorBody.data?.status || "unknown",
+          responseLength: responseText.length,
+          responseType: responseText.trim().startsWith("<")
+            ? "HTML"
+            : responseText.trim().startsWith("{")
+              ? "JSON"
+              : "Other"
+        }
+      );
+
+      return fail(
+        "Your WordPress membership is not currently eligible for reader access."
+      );
     }
-  );
 
-  return fail(
-    "Your WordPress membership is not currently eligible for reader access."
-  );
-}
-
-const eligibility = await eligibilityResponse.json();
+    const eligibility = await eligibilityResponse.json();
 
     // Log response structure only, not member information.
     console.log(
