@@ -330,7 +330,7 @@ await loadPage(1);
 
 }catch(error){
 status.textContent=error.message||"Unable to connect to the research reader.";
-loginLink.style.display="none";
+loginLink.style.display="inline-flex";
 }
 }
 
