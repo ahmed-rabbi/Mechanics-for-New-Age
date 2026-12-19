@@ -4,8 +4,7 @@ export async function onRequestGet({ request, env }) {
   };
 
   const wordpressUrl = "https://mechanicsfornewage.com";
-  const redirectUri = "https://m4na-research.pages.dev/auth/callback";
-
+const redirectUri = `${new URL(request.url).origin}/auth/callback`;
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
