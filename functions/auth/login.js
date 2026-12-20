@@ -3,10 +3,7 @@ export async function onRequestGet({ request, env }) {
     "Cache-Control": "no-store"
   };
 
-  if (
-    !env.MINIORANGE_CLIENT_ID ||
-    !env.M4NA_SESSIONS
-  ) {
+  if (!env.MINIORANGE_CLIENT_ID || !env.M4NA_SESSIONS) {
     return Response.json(
       { error: "M4NA login is not configured." },
       { status: 503, headers: noCache }
@@ -15,38 +12,18 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const wordpressUrl = "https://mechanicsfornewage.com";
-
     const currentUrl = new URL(request.url);
     const redirectUri = `${currentUrl.origin}/auth/callback`;
 
-    // Accept only safe, same-site relative destinations.
-    let returnTo = "/dashboard";
+    // Accept only safe, same-origin relative destinations.
+    const requestedReturn = currentUrl.searchParams.get("return_to") || "/dashboard";
 
-    const requestedDestination =
-      currentUrl.searchParams.get("return_to");
-
-    if (requestedDestination) {
-      try {
-        const destination = new URL(
-          requestedDestination,
-          currentUrl.origin
-        );
-
-        if (
-          destination.origin === currentUrl.origin &&
-          requestedDestination.startsWith("/") &&
-          !requestedDestination.startsWith("//") &&
-          !requestedDestination.includes("\\")
-        ) {
-          returnTo =
-            destination.pathname +
-            destination.search +
-            destination.hash;
-        }
-      } catch {
-        returnTo = "/dashboard";
-      }
-    }
+    const safeReturn =
+      requestedReturn.startsWith("/") &&
+      !requestedReturn.startsWith("//") &&
+      !requestedReturn.includes("\\")
+        ? requestedReturn
+        : "/dashboard";
 
     // Generate cryptographically secure OAuth state.
     const randomBytes = new Uint8Array(32);
@@ -56,14 +33,14 @@ export async function onRequestGet({ request, env }) {
       .map(byte => byte.toString(16).padStart(2, "0"))
       .join("");
 
-    // Store destination securely in existing Cloudflare KV.
+    // Preserve the requested destination for the callback.
     await env.M4NA_SESSIONS.put(
-      "oauth_state:" + state,
-      returnTo,
+      `oauth_state:${state}`,
+      safeReturn,
       { expirationTtl: 600 }
     );
 
-    // Build the miniOrange authorization request.
+    // Build the WordPress miniOrange authorization request.
     const authorizationUrl = new URL(
       `${wordpressUrl}/wp-json/moserver/authorize`
     );
@@ -73,14 +50,8 @@ export async function onRequestGet({ request, env }) {
       "client_id",
       env.MINIORANGE_CLIENT_ID
     );
-    authorizationUrl.searchParams.set(
-      "redirect_uri",
-      redirectUri
-    );
-    authorizationUrl.searchParams.set(
-      "scope",
-      "openid profile email"
-    );
+    authorizationUrl.searchParams.set("redirect_uri", redirectUri);
+    authorizationUrl.searchParams.set("scope", "openid profile email");
     authorizationUrl.searchParams.set("state", state);
 
     return new Response(null, {
