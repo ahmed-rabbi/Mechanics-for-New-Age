@@ -1,7 +1,5 @@
 export async function onRequestGet({ request, env }) {
-  const noCache = {
-    "Cache-Control": "no-store"
-  };
+  const noCache = { "Cache-Control": "no-store" };
 
   const clearCookie =
     "m4na_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
@@ -17,17 +15,14 @@ export async function onRequestGet({ request, env }) {
     ? sessionCookie.substring("m4na_session=".length)
     : "";
 
-  if (!sessionId) {
+  if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
     return Response.json(
       { authenticated: false },
       { status: 401, headers: noCache }
     );
   }
 
-  if (
-    !env.M4NA_SESSIONS ||
-    !env.M4NA_WP_VERIFICATION_SECRET
-  ) {
+  if (!env.M4NA_SESSIONS || !env.M4NA_WP_VERIFICATION_SECRET) {
     return Response.json(
       { error: "M4NA authentication is not configured." },
       { status: 503, headers: noCache }
@@ -47,11 +42,21 @@ export async function onRequestGet({ request, env }) {
     }
 
     const session = JSON.parse(sessionData);
+
     const email = String(session.user?.email || "")
       .trim()
       .toLowerCase();
 
-    if (!email) {
+    const wordpressUserId = String(
+      session.user?.wordpress_user_id || ""
+    );
+
+    if (
+      session.auth_provider !== "wordpress" ||
+      !email ||
+      !wordpressUserId ||
+      String(session.user?.id || "") !== wordpressUserId
+    ) {
       await env.M4NA_SESSIONS.delete(sessionKey);
 
       return Response.json(
@@ -66,7 +71,7 @@ export async function onRequestGet({ request, env }) {
       );
     }
 
-    // Recheck current WordPress/wpForo eligibility.
+    // Verify current membership with the official WordPress authority.
     const verificationResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
       {
@@ -74,7 +79,8 @@ export async function onRequestGet({ request, env }) {
         headers: {
           "Content-Type": "application/json",
           "Authorization":
-            `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`
+            `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`,
+          "Accept": "application/json"
         },
         body: JSON.stringify({ email })
       }
@@ -97,7 +103,7 @@ export async function onRequestGet({ request, env }) {
 
     if (!verificationResponse.ok) {
       console.error(
-        "M4NA WordPress verification failed:",
+        "M4NA WordPress verification status:",
         verificationResponse.status
       );
 
@@ -109,7 +115,17 @@ export async function onRequestGet({ request, env }) {
 
     const result = await verificationResponse.json();
 
-    if (!result.eligible || !result.user?.id) {
+    const verifiedEmail = String(result.user?.email || "")
+      .trim()
+      .toLowerCase();
+
+    const verifiedUserId = String(result.user?.id || "");
+
+    if (
+      result.eligible !== true ||
+      verifiedUserId !== wordpressUserId ||
+      verifiedEmail !== email
+    ) {
       await env.M4NA_SESSIONS.delete(sessionKey);
 
       return Response.json(
@@ -124,21 +140,23 @@ export async function onRequestGet({ request, env }) {
       );
     }
 
-    // Return the current authoritative WordPress identity.
     return Response.json(
       {
         authenticated: true,
         user: {
-          id: String(result.user.id),
-          name: result.user.name || "",
-          email: result.user.email || email
+          id: wordpressUserId,
+          name: result.user.name || session.user.name || "",
+          email: verifiedEmail
         }
       },
       { headers: noCache }
     );
 
   } catch (error) {
-    console.error("M4NA session verification error:", error);
+    console.error(
+      "M4NA session verification error:",
+      error?.message || "Unknown error"
+    );
 
     return Response.json(
       {
