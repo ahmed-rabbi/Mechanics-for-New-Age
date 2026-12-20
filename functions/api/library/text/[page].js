@@ -21,10 +21,7 @@ export async function onRequestGet({ request, env, params }) {
       !supabaseKey ||
       !env.M4NA_WP_VERIFICATION_SECRET
     ) {
-      return jsonError(
-        "Library service is not configured.",
-        503
-      );
+      return jsonError("Library service is not configured.", 503);
     }
 
     const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
@@ -90,9 +87,8 @@ export async function onRequestGet({ request, env, params }) {
 
     // 3. VERIFY STORED WORDPRESS SESSION
 
-    const sessionData = await env.M4NA_SESSIONS.get(
-      "session:" + sessionId
-    );
+    const sessionKey = "session:" + sessionId;
+    const sessionData = await env.M4NA_SESSIONS.get(sessionKey);
 
     if (!sessionData) {
       return jsonError(
@@ -103,10 +99,20 @@ export async function onRequestGet({ request, env, params }) {
 
     const session = JSON.parse(sessionData);
 
+    const wordpressUserId = String(
+      session.user?.wordpress_user_id || ""
+    );
+
+    const sessionUserId = String(session.user?.id || "");
+
     if (
       !session.user ||
-      session.auth_provider !== "wordpress"
+      session.auth_provider !== "wordpress" ||
+      !wordpressUserId ||
+      sessionUserId !== wordpressUserId
     ) {
+      await env.M4NA_SESSIONS.delete(sessionKey);
+
       return jsonError(
         "Your M4NA session identity is invalid. Please sign in again.",
         401
@@ -128,7 +134,7 @@ export async function onRequestGet({ request, env, params }) {
       );
     }
 
-    // 4. VERIFY CURRENT WORDPRESS / WPForo ELIGIBILITY
+    // 4. VERIFY CURRENT WORDPRESS MEMBERSHIP
 
     const eligibilityResponse = await fetch(
       "https://mechanicsfornewage.com/wp-json/m4na/v1/eligibility",
@@ -158,9 +164,17 @@ export async function onRequestGet({ request, env, params }) {
 
     const eligibility = await eligibilityResponse.json();
 
+    const verifiedEmail = String(eligibility.user?.email || "")
+      .trim()
+      .toLowerCase();
+
+    const verifiedUserId = String(eligibility.user?.id || "");
+
     if (
       eligibility.eligible !== true ||
-      !eligibility.user
+      !eligibility.user ||
+      verifiedEmail !== email ||
+      verifiedUserId !== wordpressUserId
     ) {
       return jsonError(
         "An active, email-verified M4NA membership is required to read this book.",
