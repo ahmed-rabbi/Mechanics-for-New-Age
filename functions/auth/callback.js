@@ -1,27 +1,27 @@
 export async function onRequestGet({ request, env }) {
-  const noCache = {
-    "Cache-Control": "no-store"
-  };
-
+  const noCache = { "Cache-Control": "no-store" };
   const wordpressUrl = "https://mechanicsfornewage.com";
-const redirectUri = `${new URL(request.url).origin}/auth/callback`;
+  const currentUrl = new URL(request.url);
+  const redirectUri = `${currentUrl.origin}/auth/callback`;
+
   const clearStateCookie =
     "m4na_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0";
 
   function fail(message, status = 401) {
     return new Response(
       `<!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>M4NA Sign-in</title>
-      </head>
-      <body style="font-family:Arial;text-align:center;padding:60px">
-        <h2>M4NA Sign-in Unsuccessful</h2>
-        <p>${message}</p>
-        <a href="/login">Return to M4NA Login</a>
-      </body>
-      </html>`,
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M4NA Sign-in</title>
+</head>
+<body style="font-family:Arial;text-align:center;padding:60px;color:#26321b">
+<h2>M4NA Sign-in Unsuccessful</h2>
+<p>${message}</p>
+<a href="/login">Return to M4NA Login</a>
+</body>
+</html>`,
       {
         status,
         headers: {
@@ -34,34 +34,15 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
   }
 
   try {
-    // -----------------------------------------
-    // 1. CHECK REQUIRED CONFIGURATION
-    // -----------------------------------------
-
-    const supabaseKey =
-      env.SUPABASE_SECRET_KEY ||
-      env.SUPABASE_SERVICE_ROLE_KEY ||
-      "";
-
+    // 1. Check required configuration.
     if (
       !env.MINIORANGE_CLIENT_ID ||
       !env.MINIORANGE_CLIENT_SECRET ||
       !env.M4NA_WP_VERIFICATION_SECRET ||
-      !env.M4NA_SESSIONS ||
-      !env.SUPABASE_URL ||
-      !supabaseKey
+      !env.M4NA_SESSIONS
     ) {
-      console.error(
-        "M4NA diagnostic: Missing required authentication configuration."
-      );
-
-      return fail(
-        "M4NA authentication is not fully configured.",
-        503
-      );
+      return fail("M4NA authentication is not fully configured.", 503);
     }
-
-    const currentUrl = new URL(request.url);
 
     const code = currentUrl.searchParams.get("code");
     const returnedState = currentUrl.searchParams.get("state");
@@ -75,10 +56,7 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
       return fail("The authentication response is incomplete.");
     }
 
-    // -----------------------------------------
-    // 2. VERIFY OAUTH STATE
-    // -----------------------------------------
-
+    // 2. Verify OAuth state against the browser cookie.
     const cookieHeader = request.headers.get("Cookie") || "";
 
     const stateCookie = cookieHeader
@@ -93,18 +71,29 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
     if (
       !savedState ||
       !/^[a-f0-9]{64}$/i.test(returnedState) ||
-      savedState.length !== returnedState.length ||
       savedState !== returnedState
     ) {
-      return fail(
-        "Your authentication session expired or could not be verified."
-      );
+      return fail("Your authentication session expired or could not be verified.");
     }
 
-    // -----------------------------------------
-    // 3. EXCHANGE WORDPRESS AUTHORIZATION CODE
-    // -----------------------------------------
+    // 3. Retrieve the requested destination saved at login initiation.
+    const returnKey = `oauth_state:${returnedState}`;
+    const savedReturn = await env.M4NA_SESSIONS.get(returnKey);
 
+    if (!savedReturn) {
+      return fail("Your login session expired. Please try again.");
+    }
+
+    await env.M4NA_SESSIONS.delete(returnKey);
+
+    const returnTo =
+      savedReturn.startsWith("/") &&
+      !savedReturn.startsWith("//") &&
+      !savedReturn.includes("\\")
+        ? savedReturn
+        : "/dashboard";
+
+    // 4. Exchange the WordPress authorization code.
     const tokenResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/token",
       {
@@ -124,30 +113,17 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
     );
 
     if (!tokenResponse.ok) {
-      console.error(
-        "M4NA diagnostic: Token exchange HTTP status:",
-        tokenResponse.status
-      );
-
-      return fail(
-        "WordPress could not complete the authentication exchange.",
-        502
-      );
+      console.error("M4NA token exchange status:", tokenResponse.status);
+      return fail("WordPress could not complete the authentication exchange.", 502);
     }
 
     const tokenData = await tokenResponse.json();
 
     if (!tokenData.access_token) {
-      return fail(
-        "WordPress did not return a valid access token.",
-        502
-      );
+      return fail("WordPress did not return a valid access token.", 502);
     }
 
-    // -----------------------------------------
-    // 4. RETRIEVE AUTHENTICATED WORDPRESS USER
-    // -----------------------------------------
-
+    // 5. Retrieve the authenticated WordPress user.
     const profileResponse = await fetch(
       wordpressUrl + "/wp-json/moserver/resource",
       {
@@ -159,21 +135,13 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
     );
 
     if (!profileResponse.ok) {
-      console.error(
-        "M4NA diagnostic: WordPress profile HTTP status:",
-        profileResponse.status
-      );
-
-      return fail(
-        "Unable to retrieve your WordPress account information.",
-        502
-      );
+      console.error("M4NA WordPress profile status:", profileResponse.status);
+      return fail("Unable to retrieve your WordPress account information.", 502);
     }
 
     const wordpressProfile = await profileResponse.json();
 
     const wordpressUserId = Number(wordpressProfile?.id);
-
     const email = String(wordpressProfile?.email || "")
       .trim()
       .toLowerCase();
@@ -184,24 +152,17 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
       !email ||
       !email.includes("@")
     ) {
-      return fail(
-        "WordPress did not provide a valid member identity.",
-        502
-      );
+      return fail("WordPress did not provide a valid member identity.", 502);
     }
 
-    // -----------------------------------------
-    // 5. VERIFY WORDPRESS MEMBERSHIP ELIGIBILITY
-    // -----------------------------------------
-
+    // 6. Verify membership through the official WordPress eligibility endpoint.
     const eligibilityResponse = await fetch(
       wordpressUrl + "/wp-json/m4na/v1/eligibility",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization":
-            `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`,
+          "Authorization": `Bearer ${env.M4NA_WP_VERIFICATION_SECRET}`,
           "Accept": "application/json"
         },
         body: JSON.stringify({ email })
@@ -209,128 +170,29 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
     );
 
     if (!eligibilityResponse.ok) {
-      console.error(
-        "M4NA diagnostic: Eligibility HTTP status:",
-        eligibilityResponse.status
-      );
-
-      return fail(
-        "Your WordPress membership is not currently eligible for reader access.",
-        403
-      );
+      console.error("M4NA eligibility status:", eligibilityResponse.status);
+      return fail("Your WordPress membership is not currently eligible for reader access.", 403);
     }
 
     const eligibility = await eligibilityResponse.json();
 
-    const verifiedEmail = String(
-      eligibility.user?.email || ""
-    ).trim().toLowerCase();
+    const verifiedEmail = String(eligibility.user?.email || "")
+      .trim()
+      .toLowerCase();
 
-    const verifiedWordPressId = String(
-      eligibility.user?.id || ""
-    );
+    const verifiedWordPressId = String(eligibility.user?.id || "");
 
     if (
       eligibility.eligible !== true ||
       !eligibility.user ||
-      !verifiedEmail ||
       verifiedEmail !== email ||
       verifiedWordPressId !== String(wordpressUserId)
     ) {
-      return fail(
-        "Your WordPress membership could not be verified.",
-        403
-      );
+      return fail("Your WordPress membership could not be verified.", 403);
     }
 
-    // -----------------------------------------
-    // 6. FIND EXISTING CENTRAL M4NA MEMBER
-    // -----------------------------------------
-
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
-
-    const profileUrl =
-      supabaseUrl +
-      "/rest/v1/m4na_member_profiles" +
-      "?wordpress_user_id=eq." +
-      encodeURIComponent(String(wordpressUserId)) +
-      "&select=user_id,wordpress_user_id,display_name,email,status";
-
-    const supabaseHeaders = {
-      "apikey": supabaseKey,
-      "Accept": "application/json"
-    };
-
-    if (!env.SUPABASE_SECRET_KEY) {
-      supabaseHeaders["Authorization"] =
-        "Bearer " + supabaseKey;
-    }
-
-    const centralProfileResponse = await fetch(
-      profileUrl,
-      {
-        method: "GET",
-        headers: supabaseHeaders
-      }
-    );
-
-    if (!centralProfileResponse.ok) {
-      console.error(
-        "M4NA diagnostic: Central profile lookup HTTP status:",
-        centralProfileResponse.status
-      );
-
-      return fail(
-        "Unable to verify your central M4NA account.",
-        503
-      );
-    }
-
-    const profiles = await centralProfileResponse.json();
-
-    if (!Array.isArray(profiles) || profiles.length !== 1) {
-      return fail(
-        "Your WordPress account is not linked to a central M4NA identity.",
-        403
-      );
-    }
-
-    const member = profiles[0];
-
-    // -----------------------------------------
-    // 7. PRESERVE CENTRAL MEMBERSHIP VALIDATION
-    // -----------------------------------------
-
-    if (
-      !member.user_id ||
-      Number(member.wordpress_user_id) !== wordpressUserId
-    ) {
-      return fail(
-        "Your central M4NA identity is incomplete.",
-        403
-      );
-    }
-
-    if (member.status !== "active") {
-      return fail(
-        "Your central M4NA membership is not currently active.",
-        403
-      );
-    }
-
-    if (!member.display_name) {
-      return fail(
-        "Your M4NA member profile requires a display name.",
-        403
-      );
-    }
-
-    // -----------------------------------------
-    // 8. CREATE COMPATIBLE M4NA SESSION
-    // -----------------------------------------
-
+    // 7. Create the M4NA session using WordPress identity only.
     const randomBytes = new Uint8Array(32);
-
     crypto.getRandomValues(randomBytes);
 
     const sessionId = Array.from(randomBytes)
@@ -341,16 +203,16 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
 
     const sessionData = {
       user: {
-        id: String(member.user_id),
+        id: String(wordpressUserId),
         wordpress_user_id: wordpressUserId,
-        name: member.display_name,
+        name: String(
+          wordpressProfile?.display_name ||
+          wordpressProfile?.name ||
+          email
+        ),
         email: verifiedEmail
       },
-
-      // Required by the Research Paper APIs.
       auth_provider: "wordpress",
-
-      // Preserve both timestamp conventions.
       created_at: now,
       createdAt: Date.now()
     };
@@ -358,23 +220,15 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
     await env.M4NA_SESSIONS.put(
       "session:" + sessionId,
       JSON.stringify(sessionData),
-      {
-        expirationTtl: 604800
-      }
+      { expirationTtl: 604800 }
     );
 
-    // -----------------------------------------
-    // 9. COMPLETE LOGIN
-    // -----------------------------------------
-
+    // 8. Complete login and redirect to the requested page.
     const headers = new Headers(noCache);
 
-    headers.set("Location", "/dashboard");
+    headers.set("Location", returnTo);
 
-    headers.append(
-      "Set-Cookie",
-      clearStateCookie
-    );
+    headers.append("Set-Cookie", clearStateCookie);
 
     headers.append(
       "Set-Cookie",
@@ -388,7 +242,7 @@ const redirectUri = `${new URL(request.url).origin}/auth/callback`;
 
   } catch (error) {
     console.error(
-      "M4NA diagnostic: Callback exception:",
+      "M4NA callback error:",
       error?.message || "Unknown error"
     );
 
