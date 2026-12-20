@@ -1,26 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!-- Cloudflare Web Analytics -->
-<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "e32b99060d2b4f93a729fb111014b414"}'></script>
+<!-- Cloudflare Web Analytics -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js"
+data-cf-beacon='{"token":"e32b99060d2b4f93a729fb111014b414"}'></script>
 <!-- End Cloudflare Web Analytics -->
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#26321B">
 
-<title>Mechanics for New Age | M4NA</title>
+<title>Mechanics for New Age | M4NA Scientific Exploration</title>
 
-<meta name="description" content="Mechanics for New Age (M4NA) — Redefining the Foundations of Mechanics and Cosmology.">
+<meta name="description" content="Mechanics for New Age (M4NA) — Redefining the Foundations of Mechanics and Cosmology. Explore M4NA research, scientific concepts and publications.">
 
 <style>
-
 :root {
     --olive: #B2CB70;
-    --dark: #26321b;
-    --gold: #9b8a42;
-    --white: #ffffff;
-    --soft: #f7f9f2;
+    --dark: #26321B;
+    --gold: #9B8A42;
+    --white: #FFFFFF;
+    --soft: #F7F9F2;
     --text: #394333;
-    --muted: #737c6c;
+    --muted: #737C6C;
+    --border: #E5EBDD;
 }
 
 * {
@@ -29,9 +32,7 @@
     box-sizing: border-box;
 }
 
-html {
-    scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
     font-family: Arial, Helvetica, sans-serif;
@@ -46,14 +47,17 @@ body {
     margin: auto;
 }
 
-/* NAVIGATION */
+a { transition: 0.25s ease; }
+
+/* HEADER AND NAVIGATION */
 
 header {
     background: rgba(255,255,255,0.97);
-    border-bottom: 1px solid #e8ecdf;
+    border-bottom: 1px solid var(--border);
     position: sticky;
     top: 0;
     z-index: 1000;
+    backdrop-filter: blur(12px);
 }
 
 nav {
@@ -72,6 +76,7 @@ nav {
     text-decoration: none;
     font-weight: bold;
     letter-spacing: 1px;
+    flex-shrink: 0;
 }
 
 .logo-mark {
@@ -96,13 +101,13 @@ nav {
 .nav-links {
     display: flex;
     align-items: center;
-    gap: 25px;
+    gap: 17px;
 }
 
 .nav-links a {
     text-decoration: none;
     color: var(--text);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: bold;
 }
 
@@ -110,20 +115,32 @@ nav {
     color: var(--gold);
 }
 
-.nav-button {
+.nav-links .nav-main {
     background: var(--dark);
-    color: white !important;
-    padding: 11px 20px;
-    border-radius: 30px;
+    color: white;
+    padding: 10px 17px;
+    border-radius: 25px;
+}
+
+.nav-links .nav-main:hover {
+    background: #40512D;
+    color: var(--olive);
+}
+
+.nav-links #m4naAccountLink,
+.nav-links #m4naLogoutLink {
+    color: var(--gold);
 }
 
 .menu-toggle {
     display: none;
     background: white;
-    border: 1px solid #ddd;
+    border: 1px solid var(--border);
     padding: 8px 12px;
     border-radius: 8px;
     font-size: 20px;
+    color: var(--dark);
+    cursor: pointer;
 }
 
 /* HERO */
@@ -131,8 +148,8 @@ nav {
 .hero {
     padding: 105px 0;
     background:
-        radial-gradient(circle at 85% 20%, #e6edcf, transparent 32%),
-        linear-gradient(135deg, #ffffff, #f1f5e7);
+        radial-gradient(circle at 85% 20%, #E6EDCF, transparent 32%),
+        linear-gradient(135deg, #FFFFFF, #F1F5E7);
 }
 
 .hero-grid {
@@ -158,9 +175,7 @@ nav {
     letter-spacing: -2px;
 }
 
-.hero h1 span {
-    color: #829c47;
-}
+.hero h1 span { color: #829C47; }
 
 .hero p {
     max-width: 650px;
@@ -193,7 +208,7 @@ nav {
 .button-secondary {
     background: white;
     color: var(--dark);
-    border: 1px solid #dce4ce;
+    border: 1px solid #DCE4CE;
 }
 
 .button:hover {
@@ -205,8 +220,8 @@ nav {
 .science-visual {
     height: 370px;
     border-radius: 30px;
-    background: linear-gradient(145deg, white, #edf3df);
-    border: 1px solid #e0e8d2;
+    background: linear-gradient(145deg, white, #EDF3DF);
+    border: 1px solid #E0E8D2;
     box-shadow: 0 20px 55px rgba(38,50,27,0.08);
     display: flex;
     justify-content: center;
@@ -219,7 +234,7 @@ nav {
     position: absolute;
     width: 270px;
     height: 270px;
-    border: 1px solid #a9bc7a;
+    border: 1px solid #A9BC7A;
     border-radius: 50%;
     transform: scaleY(0.6) rotate(35deg);
 }
@@ -228,14 +243,14 @@ nav {
     width: 330px;
     height: 330px;
     transform: scaleY(0.6) rotate(-35deg);
-    border-color: #c8bb83;
+    border-color: #C8BB83;
 }
 
 .orbit.three {
     width: 190px;
     height: 190px;
     transform: scaleY(0.6) rotate(75deg);
-    border-color: #71883d;
+    border-color: #71883D;
 }
 
 .core {
@@ -262,11 +277,60 @@ nav {
     text-transform: uppercase;
 }
 
+/* MAIN WEBSITE FEATURE */
+
+.main-destination {
+    padding: 35px 0;
+    background: var(--dark);
+    color: white;
+}
+
+.destination-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 25px;
+}
+
+.destination-inner h2 {
+    color: var(--olive);
+    font-size: 23px;
+    margin: 5px 0;
+}
+
+.destination-inner p {
+    color: #D9E1D0;
+    font-size: 14px;
+}
+
+.destination-label {
+    color: #C9B66A;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.destination-button {
+    display: inline-block;
+    background: var(--olive);
+    color: var(--dark);
+    padding: 13px 23px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.destination-button:hover {
+    background: white;
+    transform: translateY(-2px);
+}
+
 /* SECTIONS */
 
-section {
-    padding: 85px 0;
-}
+section { padding: 85px 0; }
 
 .section-title {
     max-width: 750px;
@@ -280,9 +344,7 @@ section {
     margin: 12px 0;
 }
 
-.section-title p {
-    color: var(--muted);
-}
+.section-title p { color: var(--muted); }
 
 /* DISCOVER */
 
@@ -295,7 +357,7 @@ section {
 .panel {
     padding: 35px;
     background: white;
-    border: 1px solid #e7ebdf;
+    border: 1px solid var(--border);
     border-radius: 20px;
 }
 
@@ -305,9 +367,7 @@ section {
     font-size: 22px;
 }
 
-.panel p {
-    color: var(--muted);
-}
+.panel p { color: var(--muted); }
 
 .mission {
     background: var(--dark);
@@ -321,15 +381,11 @@ section {
     margin-bottom: 15px;
 }
 
-.mission p {
-    font-size: 19px;
-}
+.mission p { font-size: 19px; }
 
 /* FRAMEWORK */
 
-.framework {
-    background: #f0f4e7;
-}
+.framework { background: #F0F4E7; }
 
 .cards {
     display: grid;
@@ -339,7 +395,7 @@ section {
 
 .card {
     background: white;
-    border: 1px solid #e3e9d8;
+    border: 1px solid #E3E9D8;
     border-radius: 18px;
     padding: 28px;
     transition: 0.25s;
@@ -378,11 +434,18 @@ section {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 15px;
     padding: 25px;
     background: white;
-    border: 1px solid #e5e9dd;
+    border: 1px solid var(--border);
     border-radius: 16px;
     text-decoration: none;
+}
+
+.explore-item:hover {
+    border-color: var(--olive);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(38,50,27,0.06);
 }
 
 .explore-item h3 {
@@ -403,7 +466,7 @@ section {
 /* CALL TO ACTION */
 
 .cta {
-    background: linear-gradient(120deg, #26321b, #40512d);
+    background: linear-gradient(120deg, #26321B, #40512D);
     border-radius: 25px;
     padding: 55px;
     color: white;
@@ -415,7 +478,7 @@ section {
 }
 
 .cta p {
-    color: #d9e1d0;
+    color: #D9E1D0;
     max-width: 650px;
 }
 
@@ -429,7 +492,7 @@ section {
 
 footer {
     background: white;
-    border-top: 1px solid #e8ecdf;
+    border-top: 1px solid var(--border);
     padding: 35px 0;
 }
 
@@ -443,17 +506,25 @@ footer {
     font-size: 12px;
 }
 
-.footer-content strong {
+.footer-content strong { color: var(--dark); }
+
+.footer-content a {
     color: var(--dark);
+    text-decoration: none;
+    font-weight: bold;
 }
+
+.footer-content a:hover { color: var(--gold); }
 
 /* MOBILE */
 
-@media(max-width:850px) {
+@media(max-width:1050px) {
+    .nav-links { gap: 12px; }
+    .nav-links a { font-size: 11px; }
+}
 
-    .menu-toggle {
-        display: block;
-    }
+@media(max-width:850px) {
+    .menu-toggle { display: block; }
 
     .nav-links {
         display: none;
@@ -465,35 +536,30 @@ footer {
         padding: 25px;
         flex-direction: column;
         align-items: flex-start;
-        border-bottom: 1px solid #ddd;
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 12px 20px rgba(38,50,27,0.07);
     }
 
-    .nav-links.open {
-        display: flex;
-    }
+    .nav-links.open { display: flex; }
 
-    .hero-grid {
-        grid-template-columns: 1fr;
-    }
+    .nav-links a { font-size: 13px; }
 
-    .cards {
-        grid-template-columns: 1fr 1fr;
-    }
+    .hero-grid { grid-template-columns: 1fr; }
 
-    .science-visual {
-        height: 310px;
+    .cards { grid-template-columns: 1fr 1fr; }
+
+    .science-visual { height: 310px; }
+
+    .destination-inner {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
 
 @media(max-width:580px) {
+    .hero { padding: 65px 0; }
 
-    .hero {
-        padding: 65px 0;
-    }
-
-    section {
-        padding: 60px 0;
-    }
+    section { padding: 60px 0; }
 
     .discover-grid,
     .cards,
@@ -501,20 +567,14 @@ footer {
         grid-template-columns: 1fr;
     }
 
-    .panel {
-        padding: 25px;
-    }
+    .panel { padding: 25px; }
 
-    .cta {
-        padding: 32px;
-    }
+    .cta { padding: 32px; }
 
-    .cta h2 {
-        font-size: 28px;
-    }
+    .cta h2 { font-size: 28px; }
 
+    .destination-inner h2 { font-size: 20px; }
 }
-
 </style>
 </head>
 
@@ -522,7 +582,6 @@ footer {
 
 <header>
 <div class="container">
-
 <nav>
 
 <a href="#home" class="logo">
@@ -533,7 +592,9 @@ MECHANICS FOR NEW AGE
 </span>
 </a>
 
-<button class="menu-toggle" id="menuToggle">☰</button>
+<button class="menu-toggle" id="menuToggle"
+aria-label="Open navigation menu"
+aria-expanded="false">☰</button>
 
 <div class="nav-links" id="navLinks">
 <a href="#home">Home</a>
@@ -545,11 +606,10 @@ MECHANICS FOR NEW AGE
 <a href="research.html">Research</a>
 <a href="discussions.html">Discussions</a>
 <a href="laboratories.html">Laboratories</a>
-<a href="https://mechanicsfornewage.com">Main Website</a>
+<a class="nav-main" href="https://mechanicsfornewage.com/">Main M4NA Website ↗</a>
 </div>
 
 </nav>
-
 </div>
 </header>
 
@@ -558,14 +618,10 @@ MECHANICS FOR NEW AGE
 <!-- HERO -->
 
 <section class="hero" id="home">
-
 <div class="container hero-grid">
 
 <div>
-
-<div class="eyebrow">
-A Platform for Scientific Exploration
-</div>
+<div class="eyebrow">A Platform for Scientific Exploration</div>
 
 <h1>
 Redefining the Foundations of <span>Mechanics.</span>
@@ -579,107 +635,94 @@ applied force, mass, energy and the physical universe.
 </p>
 
 <div class="buttons">
+<a class="button button-primary" href="https://mechanicsfornewage.com/">
+Visit Main M4NA Website ↗
+</a>
 
-<a class="button button-primary" href="#discover">
+<a class="button button-secondary" href="#discover">
 Discover M4NA →
 </a>
-
-<a class="button button-secondary"
-href="https://mechanicsfornewage.com">
-Visit Main Website ↗
-</a>
-
 </div>
-
 </div>
 
 <div class="science-visual">
-
 <div class="orbit"></div>
 <div class="orbit two"></div>
 <div class="orbit three"></div>
-
 <div class="core">M4NA</div>
-
-<div class="visual-caption">
-Ideas • Principles • Exploration
+<div class="visual-caption">Ideas • Principles • Exploration</div>
 </div>
 
 </div>
-
-</div>
-
 </section>
+
+<!-- MAIN WEBSITE DESTINATION -->
+
+<div class="main-destination">
+<div class="container destination-inner">
+<div>
+<div class="destination-label">The central M4NA scientific platform</div>
+<h2>Continue your journey at Mechanics for New Age.</h2>
+<p>Explore the main website, scientific publications, laboratory facilities and the M4NA community.</p>
+</div>
+
+<a class="destination-button" href="https://mechanicsfornewage.com/">
+Visit Official Website ↗
+</a>
+</div>
+</div>
 
 <!-- DISCOVER -->
 
 <section id="discover">
-
 <div class="container">
 
 <div class="section-title">
-
 <div class="eyebrow">01 / Discover</div>
-
 <h2>A platform for scientific exploration.</h2>
-
 <p>
 Question established explanations, examine fundamental
 principles and explore new perspectives on the physical universe.
 </p>
-
 </div>
 
 <div class="discover-grid">
 
 <div class="panel">
-
 <h3>What is M4NA?</h3>
-
 <p>
 Mechanics for New Age is a developing scientific framework
 and publishing platform. It presents original concepts,
 mathematical relationships and discussions concerning
 motion, applied force and the foundations of mechanics.
 </p>
-
 </div>
 
 <div class="mission">
-
 <h3>Our Mission</h3>
-
 <p>
 To encourage scientific inquiry, challenge conventional
 thinking and contribute to the continuing exploration
 of nature's fundamental principles.
 </p>
-
 </div>
 
 </div>
-
 </div>
-
 </section>
 
 <!-- FRAMEWORK -->
 
 <section class="framework" id="framework">
-
 <div class="container">
 
 <div class="section-title">
-
 <div class="eyebrow">02 / M4NA Framework</div>
-
 <h2>Explore the foundations.</h2>
-
 <p>
 Discover the principal concepts and areas of exploration
 within Mechanics for New Age.
 </p>
-
 </div>
 
 <div class="cards">
@@ -687,177 +730,123 @@ within Mechanics for New Age.
 <div class="card">
 <div class="card-number">01</div>
 <h3>Applied Force</h3>
-<p>
-Explore applied force as the operating cause of motion
-within the M4NA framework.
-</p>
+<p>Explore applied force as the operating cause of motion within the M4NA framework.</p>
 </div>
 
 <div class="card">
 <div class="card-number">02</div>
 <h3>Motion & Velocity</h3>
-<p>
-Examine motion through velocity, actual travelling
-distance and successive time intervals.
-</p>
+<p>Examine motion through velocity, actual travelling distance and successive time intervals.</p>
 </div>
 
 <div class="card">
 <div class="card-number">03</div>
 <h3>Force Identity</h3>
-<p>
-Explore the relationship among travelling distance,
-velocity and time in an overall operation.
-</p>
+<p>Explore the relationship among travelling distance, velocity and time in an overall operation.</p>
 </div>
 
 <div class="card">
 <div class="card-number">04</div>
 <h3>Pattern Identity</h3>
-<p>
-Examine increasing, decreasing, uniform and mixed
-patterns of force and velocity.
-</p>
+<p>Examine increasing, decreasing, uniform and mixed patterns of force and velocity.</p>
 </div>
 
 <div class="card">
 <div class="card-number">05</div>
 <h3>Mass & Interaction</h3>
-<p>
-Explore the role of mass in the generation and
-operation of motion.
-</p>
+<p>Explore the role of mass in the generation and operation of motion.</p>
 </div>
 
 <div class="card">
 <div class="card-number">06</div>
 <h3>Energy & Cosmology</h3>
-<p>
-Follow the broader scientific exploration toward
-energy, quantum questions, relativity and cosmology.
-</p>
+<p>Follow the broader scientific exploration toward energy, quantum questions, relativity and cosmology.</p>
 </div>
 
 </div>
-
 </div>
-
 </section>
 
 <!-- EXPLORE -->
 
 <section id="explore">
-
 <div class="container">
 
 <div class="section-title">
-
 <div class="eyebrow">03 / Explore</div>
-
 <h2>Continue your scientific journey.</h2>
-
 <p>
 Discover the M4NA project through its scientific platform,
 research network and open repository.
 </p>
-
 </div>
 
 <div class="explore-grid">
 
-<a class="explore-item"
-href="https://mechanicsfornewage.com">
-
+<a class="explore-item" href="https://mechanicsfornewage.com/">
 <div>
 <h3>Official M4NA Website</h3>
-<p>Visit the main scientific platform.</p>
+<p>Visit the main scientific platform and explore its scientific facilities.</p>
 </div>
-
 <span class="arrow">↗</span>
-
 </a>
 
-<a class="explore-item"
-href="https://ahmed-rabbi.github.io/Mechanics-for-New-Age/network.html">
-
+<a class="explore-item" href="network.html">
 <div>
 <h3>M4NA Scientific Network</h3>
 <p>Explore the growing network of M4NA research, laboratories and scientific communities.</p>
 </div>
-
 <span class="arrow">↗</span>
-
 </a>
 
-<a class="explore-item"
-href="https://github.com/ahmed-rabbi/Mechanics-for-New-Age">
-
+<a class="explore-item" href="https://github.com/ahmed-rabbi/Mechanics-for-New-Age">
 <div>
 <h3>Open Repository</h3>
 <p>Explore M4NA project files and materials.</p>
 </div>
-
 <span class="arrow">↗</span>
-
 </a>
 
-<a class="explore-item"
-href="https://mechanicsfornewage.com">
-
+<a class="explore-item" href="https://mechanicsfornewage.com/">
 <div>
 <h3>Books & Publications</h3>
-<p>Explore M4NA publications and scientific writing.</p>
+<p>Explore M4NA publications and scientific writing on the main website.</p>
 </div>
-
 <span class="arrow">↗</span>
-
 </a>
 
-<a class="explore-item"
-href="https://ahmed-rabbi.github.io/Mechanics-for-New-Age/laboratories.html">
-
+<a class="explore-item" href="laboratories.html">
 <div>
 <h3>Interactive Exploration</h3>
 <p>Enter the M4NA laboratories and explore its research concepts.</p>
 </div>
-
 <span class="arrow">↗</span>
-
 </a>
 
 </div>
-
 </div>
-
 </section>
 
 <!-- CALL TO ACTION -->
 
 <section>
-
 <div class="container">
 
 <div class="cta">
-
 <div class="eyebrow">Mechanics for New Age</div>
-
 <h2>Explore. Question. Discover.</h2>
-
 <p>
 Join the continuing exploration of mechanics and cosmology.
 Discover original concepts, scientific discussions and
 new perspectives on the physical universe.
 </p>
 
-<a class="button"
-href="https://mechanicsfornewage.com">
-Explore M4NA Website ↗
+<a class="button" href="https://mechanicsfornewage.com/">
+Explore the Official M4NA Website ↗
 </a>
-
 </div>
 
 </div>
-
 </section>
 
 </main>
@@ -865,7 +854,6 @@ Explore M4NA Website ↗
 <!-- FOOTER -->
 
 <footer>
-
 <div class="container footer-content">
 
 <div>
@@ -873,41 +861,46 @@ Explore M4NA Website ↗
 Redefining the Foundations of Mechanics & Cosmology
 </div>
 
-<div>
-© <span id="year"></span> M4NA
-</div>
+<div>© <span id="year"></span> M4NA</div>
 
 <div>
+<a href="https://mechanicsfornewage.com/">Official M4NA Website ↗</a>
+&nbsp; | &nbsp;
 <a href="#home">Back to Top ↑</a>
 </div>
 
 </div>
-
 </footer>
 
 <script>
-
 const menuToggle = document.getElementById("menuToggle");
 const navLinks = document.getElementById("navLinks");
 
 menuToggle.addEventListener("click", function() {
-
     navLinks.classList.toggle("open");
 
-    menuToggle.textContent =
-        navLinks.classList.contains("open") ? "×" : "☰";
-
+    const isOpen = navLinks.classList.contains("open");
+    menuToggle.textContent = isOpen ? "×" : "☰";
+    menuToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
 });
 
-document.getElementById("year").textContent =
-    new Date().getFullYear();
+navLinks.addEventListener("click", function(event) {
+    if (event.target.closest("a") && window.innerWidth <= 850) {
+        navLinks.classList.remove("open");
+        menuToggle.textContent = "☰";
+        menuToggle.setAttribute("aria-expanded", "false");
+    }
+});
 
+document.getElementById("year").textContent = new Date().getFullYear();
 </script>
+
+<!-- INDEPENDENT M4NA ACCOUNT SYSTEM: PRESERVED -->
+
 <script>
 document.addEventListener("DOMContentLoaded", async function () {
 
     const navLinks = document.getElementById("navLinks");
-
     if (!navLinks) return;
 
     const accountLink = document.createElement("a");
@@ -925,13 +918,13 @@ document.addEventListener("DOMContentLoaded", async function () {
             cache: "no-store"
         });
 
+        if (!response.ok) return;
+
         const data = await response.json();
 
         if (data.authenticated) {
 
-            accountLink.textContent =
-                data.user.name || "My Account";
-
+            accountLink.textContent = data.user.name || "My Account";
             accountLink.href = "#";
 
             const logoutLink = document.createElement("a");
@@ -947,8 +940,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     } catch (error) {
         console.error("M4NA account check failed:", error);
     }
-
 });
 </script>
+
 </body>
 </html>
