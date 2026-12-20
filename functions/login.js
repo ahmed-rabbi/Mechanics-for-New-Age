@@ -1,13 +1,24 @@
-export async function onRequestGet() {
+export async function onRequestGet({ request }) {
+  const url = new URL(request.url);
+
+  const returnTo = url.searchParams.get("return_to") || "/";
+
+  const safeReturn =
+    returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "/";
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>M4NA Central Login</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M4NA Account Login</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -24,46 +35,41 @@ body {
 .login-box {
   width: 100%;
   max-width: 430px;
-  background: #ffffff;
-  padding: 38px;
+  padding: 40px 34px;
+  background: white;
   border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(38, 50, 27, 0.08);
+  box-shadow: 0 8px 30px rgba(38,50,27,.09);
+  text-align: center;
 }
 
 .logo {
-  text-align: center;
-  font-size: 27px;
+  font-size: 30px;
   font-weight: 700;
-  color: #26321b;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
 }
 
 .subtitle {
-  text-align: center;
   color: #68745d;
   font-size: 14px;
-  margin-bottom: 30px;
+  margin-bottom: 32px;
 }
 
 h2 {
-  text-align: center;
-  font-size: 21px;
-  margin-bottom: 15px;
+  font-size: 22px;
+  margin-bottom: 14px;
 }
 
 .description {
-  text-align: center;
   color: #68745d;
   font-size: 14px;
   line-height: 1.7;
   margin-bottom: 27px;
 }
 
-#loginButton {
+button {
   width: 100%;
-  margin-top: 10px;
   padding: 15px;
-  border: none;
+  border: 0;
   border-radius: 8px;
   background: #526b32;
   color: white;
@@ -72,51 +78,29 @@ h2 {
   cursor: pointer;
 }
 
-#loginButton:hover { background: #405526; }
-
-#loginButton:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.message {
-  display: none;
-  margin-top: 17px;
-  padding: 12px;
-  border-radius: 7px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.error {
-  display: block;
-  background: #fff0ef;
-  color: #a32c24;
+button:hover {
+  background: #405526;
 }
 
 .links {
-  text-align: center;
-  margin-top: 24px;
+  margin-top: 25px;
   font-size: 14px;
-  line-height: 2;
+  line-height: 2.2;
 }
 
-.links a {
+a {
   color: #526b32;
   text-decoration: none;
   font-weight: 600;
 }
 
 .security-note {
-  text-align: center;
-  color: #68745d;
+  margin-top: 24px;
+  padding-top: 17px;
+  border-top: 1px solid #e8ecdf;
+  color: #7a8371;
   font-size: 12px;
   line-height: 1.6;
-  margin-top: 20px;
-}
-
-@media (max-width: 480px) {
-  .login-box { padding: 28px 22px; }
 }
 </style>
 </head>
@@ -134,70 +118,49 @@ h2 {
   <h2>Sign in to your account</h2>
 
   <div class="description">
-    Access your M4NA account securely using your
-    registered and email-verified membership.
+    Continue securely using your existing
+    M4NA WordPress account.
+    <br><br>
+    No new account or password change is required.
   </div>
 
-  <button type="button" id="loginButton">
+  <button id="loginButton" type="button">
     Continue with M4NA Account
   </button>
 
-  <div id="message" class="message"></div>
-
-  <div class="security-note">
-    Secure authentication through the official
-    M4NA membership system.
-  </div>
-
   <div class="links">
-
-    <div>
-      Forgot your password?
-      <a href="/forgot-password">Reset Password</a>
-    </div>
-
     <div>
       New to M4NA?
-      <a href="/register-page">Create an account</a>
+      <a href="https://mechanicsfornewage.com/sign-up/">
+        Create an account
+      </a>
     </div>
 
     <div>
       <a href="/">Return to M4NA</a>
     </div>
+  </div>
 
+  <div class="security-note">
+    Your membership is verified through
+    the official M4NA account system.
   </div>
 
 </div>
 
 <script>
-const button = document.getElementById("loginButton");
-const message = document.getElementById("message");
+const returnTo = ${JSON.stringify(safeReturn)};
 
-button.addEventListener("click", function() {
+document.getElementById("loginButton").addEventListener(
+  "click",
+  function() {
+    this.disabled = true;
+    this.textContent = "Connecting securely...";
 
-  message.className = "message";
-  message.textContent = "";
-
-  button.disabled = true;
-  button.textContent = "Connecting securely...";
-
-  const params = new URLSearchParams(window.location.search);
-
-  let returnTo = params.get("return_to") || "/dashboard";
-
-  if (
-    !returnTo.startsWith("/") ||
-    returnTo.startsWith("//") ||
-    returnTo.includes("\\\\") ||
-    /[\\r\\n]/.test(returnTo)
-  ) {
-    returnTo = "/dashboard";
+    window.location.href =
+      "/auth/login?return_to=" + encodeURIComponent(returnTo);
   }
-
-  window.location.href =
-    "/auth/login?return_to=" + encodeURIComponent(returnTo);
-
-});
+);
 </script>
 
 </body>
@@ -206,8 +169,7 @@ button.addEventListener("click", function() {
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=UTF-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
+      "Cache-Control": "no-store"
     }
   });
 }
